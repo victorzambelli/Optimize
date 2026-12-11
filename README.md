@@ -1,4 +1,4 @@
-# Optimize — By King
+# Optimize
 
 Ferramenta de limpeza e otimização para Windows 10/11. É a versão com interface do antigo `optimize.bat`.
 
