@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Optimize</AssemblyName>
+    <RootNamespace>Optimize</RootNamespace>
+    <Version>3.1.0</Version>
+    <DefaultItemExcludes>$(DefaultItemExcludes);App/**;Backups/**;Tests/**;Reports/**;Research/**</DefaultItemExcludes>
+    <ApplicationIcon>Optimize.ico</ApplicationIcon>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,10 @@
+bin/
+obj/
+App/
+Backups/
+Tests/
+Reports/
+Research/
+publish/
+*.user
+.vs/
