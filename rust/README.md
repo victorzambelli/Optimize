@@ -1,4 +1,4 @@
-# Optimize 4.0 Alpha 51 local • Windows x64
+# Optimize 4.0 Alpha 51 • Windows x64
 
 Protótipo Rust em paralelo à versão 3.1. O executável portátil é Optimize-4-alpha51.exe. Não exige serviço, conta ou instalação de driver. Não transmite dados. Alguns diagnósticos abrem o Windows PowerShell sem janela e sem perfil, com consultas locais fixas. As métricas do processo principal não incluem esses processos filhos.
 
@@ -65,7 +65,7 @@ A interface usa Win32 e windows-sys (MIT ou Apache-2.0). A escolha reduz depend�
 
 ## Pendências para lançamento
 
-- Executar em máquina descartável as ações reais de limpeza, manutenção e elevação, que até aqui só foram ensaiadas com dados sintéticos ou até a confirmação.
+- Executar em máquina descartável os reparos do Windows, os grupos de limpeza que pedem administrador e a Lixeira. A limpeza de Chrome, Edge, Steam e GitHub Desktop já foi executada em um notebook com Windows 10.
 - Validar a migração completa de caches, que continua somente em prévia. Explorar pasta, Comparar pastas e Registrar snapshot usam até quatro threads a partir de 16 pastas pendentes.
 - Validar sensores, SMART SATA, índice NTFS, tráfego por aplicativo e benchmark de GPU em hardware real e com outros drivers.
 - Completar testes de longa duração, instalação portátil limpa e validação em outros computadores antes da publicação.

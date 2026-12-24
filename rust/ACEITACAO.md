@@ -211,3 +211,9 @@ Notebook com Windows 10, com autorização para dois grupos. Edge com 1.094 iten
 | Pastas paradas em temporários | Teste com pasta antiga, mista, pequena, excluída e cancelamento. Nenhuma remoção |
 
 Correção de registro: os ensaios de interface em português e inglês citados para as Alphas 49 e 50 usaram um executável da Alpha 48. Foram refeitos na Alpha 51, com a versão conferida, sem erros. Suíte e smoke test das versões anteriores usaram os executáveis corretos.
+
+### Limpeza, segundo teste real na Alpha 51
+
+Chrome e Steam aprovados. A Steam foi fechada antes pelo comando dela. Removidos 2.122 de 2.122 itens, 279,1 MiB em disco, só em pastas de cache. A Steam reabriu com a conta conectada, e jogos instalados e dados de usuário mantiveram a mesma contagem. O Chrome foi aberto entre a prévia e a execução, e os 573 itens dele foram ignorados. Fechar e reabrir apps não inclui a Steam.
+
+Em seguida, Fechar e reabrir apps foi executado com o Chrome aberto em uma janela. O navegador encerrou normalmente, 486 de 486 itens saíram, 306,3 MiB em disco, e ele voltou a abrir. As abas dependem da configuração do navegador e não são restauradas pelo Optimize.
