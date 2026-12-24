@@ -93,8 +93,28 @@ fn local(path: &Path) -> bool {
 }
 
 pub fn report(path: &Path) -> String {
+    match query(path) {
+        Err(message) => message,
+        Ok(apps) => {
+            let mut out = format!("Processos identificados pelo Windows   ·   {}\nA lista pode ser parcial. Nenhum processo foi encerrado.\n\n", apps.len());
+            for (pid, name) in apps {
+                let _ = writeln!(out, "PID {pid}   ·   {name}");
+            }
+            out
+        }
+    }
+}
+/// Names of the processes that keep a local file open now, when Windows can tell.
+pub(crate) fn holders(path: &Path) -> Option<Vec<String>> {
+    let apps = query(path).ok()?;
+    let row = |(pid, name): (u32, String)| format!("{name} (PID {pid})");
+    Some(apps.into_iter().take(5).map(row).collect())
+}
+fn query(path: &Path) -> Result<Vec<(u32, String)>, String> {
     if !local(path) {
-        return "Escolha um arquivo local acessível, sem links ou conteúdo sob demanda.".into();
+        return Err(
+            "Escolha um arquivo local acessível, sem links ou conteúdo sob demanda.".into(),
+        );
     }
     let file: Vec<_> = path.as_os_str().encode_wide().chain([0]).collect();
     let mut id = 0;
@@ -103,12 +123,12 @@ pub fn report(path: &Path) -> String {
     // owned exactly once and the path is alive throughout registration.
     let status = unsafe { RmStartSession(&mut id, 0, key.as_mut_ptr()) };
     if status != 0 {
-        return format!("Consulta indisponível (Windows {status}).");
+        return Err(format!("Consulta indisponível (Windows {status})."));
     }
     let session = Session(id);
     let status = unsafe { RmRegisterResources(session.0, 1, &file.as_ptr(), 0, null(), 0, null()) };
     if status != 0 {
-        return format!("Falha ao consultar o arquivo (Windows {status}).");
+        return Err(format!("Falha ao consultar o arquivo (Windows {status})."));
     }
     let mut size = 8;
     for _ in 0..5 {
@@ -130,9 +150,9 @@ pub fn report(path: &Path) -> String {
             continue;
         }
         if status != 0 || count > size {
-            return format!("Lista indisponível (Windows {status}).");
+            return Err(format!("Lista indisponível (Windows {status})."));
         }
-        let mut out=format!("Processos identificados pelo Windows   ·   {count}\nA lista pode ser parcial. Nenhum processo foi encerrado.\n\n");
+        let mut out = Vec::new();
         for app in apps.iter().take(count as usize) {
             let len = app
                 .name
@@ -140,11 +160,11 @@ pub fn report(path: &Path) -> String {
                 .position(|&v| v == 0)
                 .unwrap_or(app.name.len());
             let name = String::from_utf16_lossy(&app.name[..len]).replace(char::is_control, " ");
-            let _ = writeln!(out, "PID {}   ·   {}", app.pid, name);
+            out.push((app.pid, name));
         }
-        return out;
+        return Ok(out);
     }
-    "A lista mudou durante a consulta. Tente atualizar.".into()
+    Err("A lista mudou durante a consulta. Tente atualizar.".into())
 }
 
 #[cfg(test)]

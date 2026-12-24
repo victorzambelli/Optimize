@@ -366,6 +366,61 @@ pub fn list() -> String {
         .unwrap_or_else(|e| format!("Quarentena indisponível: {e}"))
 }
 static PENDING: Mutex<Option<(PathBuf, String, Instant)>> = Mutex::new(None);
+fn browser_gate(
+    index: usize,
+    images: Option<&std::collections::BTreeMap<u32, String>>,
+) -> Result<()> {
+    let image = match index {
+        0 => "chrome.exe",
+        1 => "msedge.exe",
+        2 => "brave.exe",
+        3 | 4 => "opera.exe",
+        _ => return Err("Perfil desconhecido".into()),
+    };
+    let Some(names) = images.filter(|m| !m.is_empty()) else {
+        return Err("Não foi possível verificar os aplicativos abertos. Tente novamente.".into());
+    };
+    if names.values().any(|name| name.eq_ignore_ascii_case(image)) {
+        return Err(format!("{image} está ativo. Feche o navegador e tente novamente. Nenhum processo foi encerrado."));
+    }
+    Ok(())
+}
+
+fn require_idle(index: usize) -> Result<()> {
+    browser_gate(index, crate::process::checked_names().as_ref())
+}
+
+#[test]
+fn browser_guard_denies_busy_or_unknown() {
+    let mut processes = std::collections::BTreeMap::new();
+    for (id, image) in [
+        "CHROME.EXE",
+        "msedge.exe",
+        "Brave.exe",
+        "opera.exe",
+        "Opera.EXE",
+    ]
+    .iter()
+    .enumerate()
+    {
+        assert!(browser_gate(id, None).is_err());
+        assert!(browser_gate(id, Some(&processes)).is_err());
+        processes.insert(55, image.to_string());
+        assert!(browser_gate(id, Some(&processes)).is_err());
+        processes.insert(55, "notchrome.exe".into());
+        assert!(browser_gate(id, Some(&processes)).is_ok());
+        processes.clear();
+    }
+    assert!(browser_gate(5, Some(&processes)).is_err());
+}
+
+#[test]
+fn windows_process_inventory_includes_self() {
+    assert!(crate::process::checked_names()
+        .unwrap()
+        .contains_key(&std::process::id()));
+}
+
 fn run(path: &Path, operation: u8) -> Result<String> {
     let mut pending = PENDING.lock().map_err(|_| "Estado indisponível")?;
     let previous = pending.take();
@@ -375,6 +430,9 @@ fn run(path: &Path, operation: u8) -> Result<String> {
         .iter()
         .position(|r| base.join(r) == t.dir)
         .ok_or("Perfil inválido")?;
+    if operation != 0 {
+        require_idle(index)?;
+    }
     if operation == 2 {
         if let Some(v) = store(&base, index, &t.name, false)? {
             if fs::read_dir(&v.dir).map_err(error)?.any(|e| {
@@ -882,8 +940,14 @@ pub fn plan() -> String {
     let mut entries = vec![];
     let mut lines = String::new();
     let mut total = 0u64;
+    let images = crate::process::checked_names();
+    let mut blocked = std::collections::BTreeSet::new();
     for path in crate::cleaner::candidates().into_iter().take(12) {
         if let Ok((entry, len)) = inspect(&base, &path) {
+            if let Err(reason) = browser_gate(entry.index, images.as_ref()) {
+                blocked.insert(reason);
+                continue;
+            }
             lines.push_str(&format!(
                 "[{}]    {len} bytes\r\n{}\r\n\r\n",
                 entries.len() + 1,
@@ -892,6 +956,13 @@ pub fn plan() -> String {
             entries.push(entry);
             total = total.saturating_add(len);
         }
+    }
+    for reason in blocked {
+        lines.push_str(&reason);
+        lines.push_str("\r\n");
+    }
+    if entries.is_empty() && !lines.is_empty() {
+        return format!("Sem itens disponíveis neste lote.\n{lines}");
     }
     if entries.is_empty() {
         return "Nenhum arquivo elegível para isolamento. Arquivos recentes, em uso ou protegidos ficam de fora.".into();
@@ -1004,7 +1075,7 @@ pub fn apply(undo: bool, mask: u16) -> String {
     let mut next = vec![];
     let mut done = 0;
     for e in entries {
-        match execute(&base, &e, undo, Path::new(""), true) {
+        match require_idle(e.index).and_then(|_| execute(&base, &e, undo, Path::new(""), true)) {
             Ok(()) => {
                 done += 1;
                 out.push_str(&format!("OK    {}\n", e.path.display()));
@@ -1116,7 +1187,21 @@ pub fn deletion(path: &Path, commit: bool) -> String {
         return "Recusado: caminho protegido ou lista de exclusões inválida.".into();
     }
     local()
-        .and_then(|base| purge(&base, path, Path::new(""), &mut plan, commit))
+        .and_then(|base| {
+            if commit {
+                let index = DIRS
+                    .iter()
+                    .position(|dir| Some(base.join(dir).as_path()) == path.parent());
+                if let Err(reason) = index
+                    .ok_or_else(|| String::from("Perfil inválido"))
+                    .and_then(require_idle)
+                {
+                    *plan = None;
+                    return Err(reason);
+                }
+            }
+            purge(&base, path, Path::new(""), &mut plan, commit)
+        })
         .unwrap_or_else(|e| format!("Recusado: {e}"))
 }
 pub fn ready(path: &Path) -> bool {

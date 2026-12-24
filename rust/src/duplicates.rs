@@ -1,4 +1,5 @@
 //! Read-only duplicate preview. The prefix hash only shortlists candidates.
+use crate::storage::size;
 use std::{
     collections::{hash_map::DefaultHasher, BTreeMap},
     fs::{self, File, OpenOptions},
@@ -14,7 +15,7 @@ use std::{
 const MAX_ENTRIES: usize = 100_000;
 const PATH_BUDGET: usize = 16 * 1024 * 1024;
 const READ_BUDGET: u64 = 4 * 1024 * 1024 * 1024;
-const MAX_PAIRS: usize = 25;
+const MAX_COPIES: usize = 100;
 // REPARSE_POINT | OFFLINE | RECALL_ON_OPEN | RECALL_ON_DATA_ACCESS.
 const UNSAFE_ATTRS: u32 = 0x400 | 0x1000 | 0x40000 | 0x400000;
 const OPEN_REPARSE_POINT: u32 = 0x00200000;
@@ -172,9 +173,9 @@ pub fn report(path: &Path) -> String {
         }
     }
     let mut budget = READ_BUDGET;
-    let mut pairs = 0;
-    let mut output = String::new();
-    'sizes: for (len, files) in paths.into_iter().rev() {
+    let mut copies = 0;
+    let mut groups: Vec<(u64, Vec<PathBuf>)> = vec![];
+    for (len, files) in paths.into_iter().rev() {
         if files.len() < 2 {
             continue;
         }
@@ -182,11 +183,13 @@ pub fn report(path: &Path) -> String {
             limited = true;
             continue;
         }
-        let mut buckets = BTreeMap::<u64, Vec<PathBuf>>::new();
+        // Each inner list holds files already confirmed equal to its first one.
+        let mut buckets = BTreeMap::<u64, Vec<Vec<PathBuf>>>::new();
+        let mut stop = false;
         'files: for path in files {
             if budget < len.min(4096) {
-                limited = true;
-                break 'sizes;
+                stop = true;
+                break;
             }
             budget -= len.min(4096);
             let Ok(hash) = open_file(&path, len).and_then(|mut f| prefix(&mut f, len)) else {
@@ -194,23 +197,19 @@ pub fn report(path: &Path) -> String {
                 continue;
             };
             let candidates = buckets.entry(hash).or_default();
-            for other in candidates.iter() {
+            for group in candidates.iter_mut() {
                 if budget < len * 2 {
                     limited = true;
                     break 'files;
                 }
                 budget -= len * 2;
-                match equal(other, &path, len) {
+                match equal(&group[0], &path, len) {
                     Ok(true) => {
-                        pairs += 1;
-                        output.push_str(&format!(
-                            "\r\n{len} bytes por arquivo\r\n{}\r\n{}\r\n",
-                            other.display(),
-                            path.display()
-                        ));
-                        if pairs == MAX_PAIRS {
-                            limited = true;
-                            break 'sizes;
+                        copies += 1;
+                        group.push(path);
+                        if copies == MAX_COPIES {
+                            stop = true;
+                            break 'files;
                         }
                         continue 'files;
                     }
@@ -221,7 +220,18 @@ pub fn report(path: &Path) -> String {
                     }
                 }
             }
-            candidates.push(path);
+            candidates.push(vec![path]);
+        }
+        groups.extend(
+            buckets
+                .into_values()
+                .flatten()
+                .filter(|g| g.len() > 1)
+                .map(|g| (len, g)),
+        );
+        if stop {
+            limited = true;
+            break;
         }
     }
     let status = if limited {
@@ -229,8 +239,24 @@ pub fn report(path: &Path) -> String {
     } else {
         ""
     };
+    let extra = |(len, g): &(u64, Vec<PathBuf>)| len * (g.len() as u64 - 1);
+    groups.sort_by_key(|g| std::cmp::Reverse(extra(g)));
+    let total = size(groups.iter().map(extra).sum());
+    let mut output = String::new();
+    for g in &mut groups {
+        let repeated = size(extra(g));
+        g.1.sort();
+        output.push_str(&format!(
+            "\r\n{} arquivos iguais   •   {} cada   •   {repeated} em cópias\r\n",
+            g.1.len(),
+            size(g.0)
+        ));
+        for p in &g.1 {
+            output.push_str(&format!("    {}\r\n", p.display()));
+        }
+    }
     format!(
-        "Duplicatas • pares confirmados byte a byte: {pairs}\r\n{count} entradas • {skipped} ignoradas ou inacessíveis\r\n{status}Somente leitura. Arquivos vazios, links e conteúdo sob demanda são excluídos.\r\n{output}"
+        "Duplicatas • cópias confirmadas byte a byte: {copies}\r\nEspaço ocupado pelas cópias   {total}\r\n{count} entradas • {skipped} ignoradas ou inacessíveis\r\n{status}Somente leitura. Arquivos vazios, links e conteúdo sob demanda são excluídos.\r\n{output}"
     )
 }
 
@@ -260,8 +286,16 @@ mod tests {
         fs::hard_link(root.join("linked"), root.join("alias")).unwrap();
         bytes[69999] = 2;
         fs::write(root.join("different"), &bytes).unwrap();
+        for name in ["small 1", "small 2", "small 3"] {
+            fs::write(root.join(name), [7; 1024]).unwrap()
+        }
         let result = report(&root);
-        assert!(result.contains("byte a byte: 1\r\n"), "{result}");
+        assert!(result.contains("byte a byte: 3\r\n"), "{result}");
+        assert!(result.contains("3 arquivos iguais   •   1.0 KiB cada   •   2.0 KiB em cópias"));
+        assert!(result.contains("cópias   70.4 KiB"), "{result}");
+        assert_eq!(result.matches("small 1").count(), 1);
+        // The group that takes more space comes first.
+        assert!(result.find("first") < result.find("small 1"));
         assert!(result.contains("first") && result.contains("copy"));
         assert!(
             !result.contains("linked")

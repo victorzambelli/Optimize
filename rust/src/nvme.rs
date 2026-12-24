@@ -11,7 +11,9 @@ use windows_sys::Win32::System::{Ioctl::*, IO::DeviceIoControl};
 fn query(f: &File, property: i32) -> Option<Vec<u8>> {
     let mut buf = [0u32; 1024];
     buf[0] = property as u32;
-    if property != StorageDeviceProperty {
+    if property == StorageAdapterProtocolSpecificProperty
+        || property == StorageDeviceProtocolSpecificProperty
+    {
         buf[2] = ProtocolTypeNvme as u32;
         buf[3] = NVMeDataTypeLogPage as u32;
         buf[4] = 2; // SMART health page
@@ -139,8 +141,48 @@ fn health(d: &[u8; 512]) -> String {
     }
     s
 }
+/// STORAGE_BUS_TYPE of an open physical drive.
+pub fn bus(f: &File) -> Option<u32> {
+    word(&query(f, StorageDeviceProperty)?, 28)
+}
+fn trim_status(b: &[u8]) -> Option<bool> {
+    let min = std::mem::size_of::<DEVICE_TRIM_DESCRIPTOR>() as u32;
+    let version = word(b, 0)?;
+    let size = word(b, 4)?;
+    if version < min || size < version || size as usize > b.len() {
+        return None;
+    }
+    match b[8] {
+        0 => Some(false),
+        1 => Some(true),
+        _ => None,
+    }
+}
+
+#[test]
+fn trim_descriptor_requires_valid_data() {
+    let mut b = [0u8; 12];
+    assert_eq!(trim_status(&b), None);
+    b[0] = 12;
+    b[4] = 12;
+    assert_eq!(trim_status(&b), Some(false));
+    b[8] = 1;
+    assert_eq!(trim_status(&b), Some(true));
+    assert_eq!(trim_status(&b[..9]), None);
+    b[8] = 2;
+    assert_eq!(trim_status(&b), None);
+    b[8] = 1;
+    b[4] = 13;
+    assert_eq!(trim_status(&b), None);
+    b[4] = 12;
+    b[0] = 16;
+    assert_eq!(trim_status(&b), None);
+}
+
 pub fn report() -> String {
     let mut s = String::from("SMART NVMe   •   Consulta local ao driver\n");
+    let mut trim=String::from("\nTRIM por dispositivo • estado informado pelo driver, sem enviar comandos de descarte. Não comprova execução recente.\n");
+    let mut any = false;
     let mut found = false;
     for i in 0..32 {
         let Ok(f) = OpenOptions::new()
@@ -153,6 +195,23 @@ pub fn report() -> String {
         let Some(desc) = query(&f, StorageDeviceProperty) else {
             continue;
         };
+        if let Some(bus @ (17 | 11 | 3)) = word(&desc, 28) {
+            let label = match bus {
+                17 => "NVMe",
+                11 => "SATA",
+                _ => "ATA",
+            };
+            let status = match query(&f, StorageDeviceTrimProperty)
+                .as_deref()
+                .and_then(trim_status)
+            {
+                Some(true) => "habilitado",
+                Some(false) => "não habilitado",
+                None => "indisponível",
+            };
+            let _ = writeln!(trim, "Disco físico {i} ({label})   TRIM: {status}");
+            any = true;
+        }
         if word(&desc, 28) != Some(17) {
             continue;
         }
@@ -174,6 +233,10 @@ pub fn report() -> String {
     if !found {
         s.push_str("Nenhuma unidade NVMe acessível pela consulta direta.\n")
     }
+    if !any {
+        trim.push_str("Nenhum dispositivo ATA, SATA ou NVMe identificado com acesso local.\n");
+    }
+    s.push_str(&trim);
     s
 }
 #[cfg(test)]
@@ -213,7 +276,7 @@ mod tests {
     #[ignore]
     fn local_driver() {
         let s = report();
-        assert!(s.contains("NVMe"));
+        assert!(s.contains("NVMe") && s.contains("TRIM por dispositivo"));
         println!("{s}");
     }
 }

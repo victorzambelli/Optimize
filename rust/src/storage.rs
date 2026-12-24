@@ -20,7 +20,7 @@ unsafe extern "system" {
     ) -> i32;
 }
 
-fn free_space(path: &Path) -> Option<(u64, u64)> {
+pub(crate) fn free_space(path: &Path) -> Option<(u64, u64)> {
     let wide: Vec<_> = path.as_os_str().encode_wide().chain([0]).collect();
     let (mut available, mut total) = (0, 0);
     // SAFETY: nul-terminated path and valid writable output pointers.
@@ -55,7 +55,7 @@ fn local_drive(path: &Path) -> io::Result<()> {
     ))
 }
 
-fn checked_dir(path: &Path, create: bool) -> io::Result<PathBuf> {
+pub(crate) fn checked_dir(path: &Path, create: bool) -> io::Result<PathBuf> {
     let path = std::path::absolute(path)?;
     local_drive(&path)?;
     for p in path.ancestors().collect::<Vec<_>>().into_iter().rev() {
@@ -71,6 +71,9 @@ fn checked_dir(path: &Path, create: bool) -> io::Result<PathBuf> {
     Ok(path)
 }
 
+#[path = "growth.rs"]
+mod growth;
+
 type Sizes = BTreeMap<String, u64>;
 #[derive(Default)]
 struct Scan {
@@ -80,6 +83,15 @@ struct Scan {
     files: u64,
     errors: u64,
     links: u64,
+    track: growth::Tracked,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Mode {
+    Plain,
+    Age(SystemTime),
+    /// Detailed tracking of changes after this time, in Unix seconds.
+    Track(Option<u64>),
 }
 
 const OLD_DAYS: u64 = 180;
@@ -179,30 +191,122 @@ impl AgeReview {
 
 pub static CANCEL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-const HELP:&str="Exemplo: .zip min:100 dias:30\r\nDigite parte do nome, tamanho mínimo em MiB (min:) ou dias desde a última modificação (dias:). Combine os filtros em qualquer ordem.";
-fn filters(query: &str) -> Option<(String, u64, u64)> {
-    if query.trim().is_empty() || query.len() > 1024 {
-        return None;
+const HELP:&str="Exemplo: ext:zip min:100 max:500 dias:30\r\nDigite parte do nome, extensão exata (ext:), intervalo inclusivo em MiB (min: e max:) ou dias desde a última modificação (dias:). Use ultimas:24 para as últimas 24 horas. Combine os filtros em qualquer ordem.";
+#[derive(Debug, PartialEq)]
+struct SearchFilter {
+    needle: String,
+    minimum: u64,
+    maximum: u64,
+    days: u64,
+    hours: Option<u64>,
+    extension: Option<String>,
+}
+impl SearchFilter {
+    fn within_age(&self, age: std::time::Duration) -> bool {
+        age.as_secs() / 86400 >= self.days
+            && self
+                .hours
+                .is_none_or(|hours| age <= std::time::Duration::from_secs(hours * 3600))
     }
-    let (mut minimum, mut days) = (None, None);
+    fn matches(&self, name: &std::ffi::OsStr, len: u64) -> bool {
+        if !(self.minimum..=self.maximum).contains(&len) {
+            return false;
+        }
+        let lower = name.to_string_lossy().to_lowercase();
+        lower.contains(&self.needle)
+            && self.extension.as_deref().is_none_or(|ext| {
+                Path::new(&*lower).extension().and_then(|e| e.to_str()) == Some(ext)
+            })
+    }
+}
+#[cfg(test)]
+fn filters(query: &str) -> Option<SearchFilter> {
+    parse_filters(query).ok()
+}
+/// The error names the part of the search that has to change. It is empty for an empty search.
+fn parse_filters(query: &str) -> Result<SearchFilter, String> {
+    if query.trim().is_empty() {
+        return Err(String::new());
+    }
+    if query.len() > 1024 {
+        return Err("Busca longa demais.".into());
+    }
+    let mut hours = None;
+    let (mut minimum, mut days, mut maximum, mut extension) = (None, None, None, None);
     let mut words = vec![];
     let lower = query.to_lowercase();
     for token in lower.split_whitespace() {
-        match token.split_once(':') {
-            Some(("min", value)) if minimum.is_none() => {
-                minimum = Some(value.parse::<u64>().ok()?.checked_mul(1048576)?)
+        let Some((key, value)) = token.split_once(':') else {
+            words.push(token);
+            continue;
+        };
+        let slot = match key {
+            "min" => &mut minimum,
+            "max" => &mut maximum,
+            "dias" => &mut days,
+            "ultimas" => &mut hours,
+            "ext" => {
+                if extension.is_some() {
+                    return Err(format!("Filtro repetido   {token}"));
+                }
+                let valid = |c: char| c.is_alphanumeric() || matches!(c, '_' | '-');
+                if value.is_empty() || !value.chars().all(valid) {
+                    return Err(format!(
+                        "Filtro inválido   {token}\r\nUse só a extensão, sem ponto, como ext:zip."
+                    ));
+                }
+                extension = Some(value.to_owned());
+                continue;
             }
-            Some(("dias", value)) if days.is_none() => days = Some(value.parse::<u64>().ok()?),
-            Some(_) => return None,
-            None => words.push(token),
+            _ => {
+                return Err(format!(
+                    "Filtro desconhecido   {token}\r\nOs filtros são ext:, min:, max:, dias: e ultimas:."
+                ))
+            }
+        };
+        if slot.is_some() {
+            return Err(format!("Filtro repetido   {token}"));
         }
+        // Largest factor applied later, so that no unit can overflow.
+        let number = value
+            .parse::<u64>()
+            .ok()
+            .filter(|n| n.checked_mul(1048576).is_some() && (key != "ultimas" || *n > 0));
+        if number.is_none() {
+            return Err(format!(
+                "Filtro inválido   {token}\r\nUse um número inteiro, como {key}:{}.",
+                if key == "ultimas" { 24 } else { 30 }
+            ));
+        }
+        *slot = number;
     }
-    Some((words.join(" "), minimum.unwrap_or(0), days.unwrap_or(0)))
+    let minimum = minimum.unwrap_or(0) * 1048576;
+    let maximum = maximum.map_or(u64::MAX, |n| n * 1048576);
+    let days = days.unwrap_or(0);
+    if hours.is_some_and(|h| h < days * 24) {
+        return Err(
+            "Nenhum arquivo atende a dias: e ultimas: juntos. Reduza dias: ou aumente ultimas:."
+                .into(),
+        );
+    }
+    if minimum > maximum {
+        return Err("O valor de min: é maior que o de max:.".into());
+    }
+    Ok(SearchFilter {
+        needle: words.join(" "),
+        minimum,
+        maximum,
+        days,
+        hours,
+        extension,
+    })
 }
 
 pub fn search(path: &Path, query: &str) -> String {
-    let Some((needle, minimum, days)) = filters(query) else {
-        return HELP.into();
+    let filter = match parse_filters(query) {
+        Ok(f) => f,
+        Err(e) if e.is_empty() => return HELP.into(),
+        Err(e) => return format!("{e}\r\n\r\n{HELP}"),
     };
     let root = match checked_dir(path, false) {
         Ok(p) => p,
@@ -257,27 +361,32 @@ pub fn search(path: &Path, query: &str) -> String {
                 stack.push(p);
                 continue;
             }
-            if !meta.is_file()
-                || meta.len() < minimum
-                || !entry
-                    .file_name()
-                    .to_string_lossy()
-                    .to_lowercase()
-                    .contains(&needle)
-            {
+            if !meta.is_file() || !filter.matches(&entry.file_name(), meta.len()) {
                 continue;
             }
             let Ok(modified) = meta.modified() else {
                 skipped += 1;
                 continue;
             };
-            let age = now.duration_since(modified).unwrap_or_default().as_secs() / 86400;
-            if age < days {
+            let Ok(elapsed) = now.duration_since(modified) else {
+                skipped += 1;
+                continue;
+            };
+            if !filter.within_age(elapsed) {
                 continue;
             }
+            let age = if filter.hours.is_some() {
+                format!(
+                    "{} h {} min",
+                    elapsed.as_secs() / 3600,
+                    elapsed.as_secs() / 60 % 60
+                )
+            } else {
+                format!("{} d", elapsed.as_secs() / 86400)
+            };
             found += 1;
             text.push_str(&format!(
-                "{}   •   {} d   •   {}\r\n",
+                "{}   •   {}   •   {}\r\n",
                 size(meta.len()),
                 age,
                 entry.path().display()
@@ -311,6 +420,7 @@ impl Scan {
         self.files += other.files;
         self.errors += other.errors;
         self.links += other.links;
+        self.track.merge(other.track);
         for (key, bytes) in other.sizes {
             *self.sizes.entry(key).or_default() += bytes;
         }
@@ -321,17 +431,19 @@ impl Scan {
 }
 
 fn walk(root: &Path, ignore: &Path, todo: Vec<Job>, workers: usize) -> Scan {
-    traverse(root, ignore, todo, workers, None)
+    traverse(root, ignore, todo, workers, Mode::Plain)
 }
 
-fn traverse(
-    root: &Path,
-    ignore: &Path,
-    mut todo: Vec<Job>,
-    workers: usize,
-    review: Option<SystemTime>,
-) -> Scan {
+fn traverse(root: &Path, ignore: &Path, mut todo: Vec<Job>, workers: usize, mode: Mode) -> Scan {
     let mut s = Scan::default();
+    let review = match mode {
+        Mode::Age(now) => Some(now),
+        _ => None,
+    };
+    let tracking = matches!(mode, Mode::Track(_));
+    if let Mode::Track(since) = mode {
+        s.track = growth::Tracked::new(since);
+    }
     while !todo.is_empty() {
         if CANCEL.load(std::sync::atomic::Ordering::Relaxed) {
             return s;
@@ -345,7 +457,7 @@ fn traverse(
                 while !CANCEL.load(std::sync::atomic::Ordering::Relaxed) {
                     let job = jobs.lock().unwrap_or_else(|e| e.into_inner()).pop();
                     let Some(job) = job else { break };
-                    local.merge(traverse(root, ignore, vec![job], 1, review));
+                    local.merge(traverse(root, ignore, vec![job], 1, mode));
                 }
                 local
             };
@@ -360,7 +472,10 @@ fn traverse(
                 for h in handles {
                     match h.join() {
                         Ok(result) => s.merge(result),
-                        Err(_) => s.errors += 1,
+                        Err(_) => {
+                            s.errors += 1;
+                            s.track.incomplete();
+                        }
                     }
                 }
             });
@@ -371,22 +486,35 @@ fn traverse(
         };
         if !plain_dir(&dir) {
             s.errors += 1;
+            if tracking {
+                s.track.blocked(dir.strip_prefix(root).unwrap_or(&dir));
+            }
             continue;
         }
         let Ok(entries) = fs::read_dir(&dir) else {
             s.errors += 1;
+            if tracking {
+                s.track.blocked(dir.strip_prefix(root).unwrap_or(&dir));
+            }
             continue;
         };
+        let mut direct = 0u64;
         for item in entries {
             if CANCEL.load(std::sync::atomic::Ordering::Relaxed) {
                 return s;
             }
             let Ok(entry) = item else {
                 s.errors += 1;
+                if tracking {
+                    s.track.blocked(dir.strip_prefix(root).unwrap_or(&dir));
+                }
                 continue;
             };
             let Ok(meta) = entry.metadata() else {
                 s.errors += 1;
+                if tracking {
+                    s.track.blocked(dir.strip_prefix(root).unwrap_or(&dir));
+                }
                 continue;
             };
             if meta.file_attributes() & 0x400 != 0 {
@@ -426,6 +554,10 @@ fn traverse(
                     }
                 }
                 s.files += 1;
+                if tracking {
+                    direct = direct.saturating_add(meta.len());
+                    s.track.file(&meta, || entry.path());
+                }
                 *s.sizes.entry(group.clone()).or_default() += meta.len();
                 if s.largest.len() < 10
                     || s.largest
@@ -436,6 +568,10 @@ fn traverse(
                 }
             }
         }
+        if tracking {
+            s.track
+                .folder(dir.strip_prefix(root).unwrap_or(&dir), direct);
+        }
     }
     s
 }
@@ -445,6 +581,7 @@ struct History {
     samples: Vec<(u64, u64)>,
     sizes: Sizes,
     created: BTreeMap<u64, u64>,
+    lengths: BTreeMap<u64, u64>,
 }
 
 const LIMIT: usize = 4 * 1024 * 1024;
@@ -480,6 +617,12 @@ fn load(file: &Path, header: &str) -> io::Result<History> {
                     return Err(invalid());
                 }
             }
+            "L" if h.lengths.len() < 10 && header.starts_with("Optimize 4 v2 ") => {
+                let id = name.parse().map_err(|_| invalid())?;
+                if h.lengths.insert(id, n).is_some() {
+                    return Err(invalid());
+                }
+            }
             "F" if h.created.len() < 10 => {
                 let key = name.parse().map_err(|_| invalid())?;
                 if h.created.insert(key, n).is_some() {
@@ -501,10 +644,14 @@ fn save(
     samples: &[(u64, u64)],
     sizes: &Sizes,
     created: &BTreeMap<u64, u64>,
+    lengths: &BTreeMap<u64, u64>,
 ) -> io::Result<()> {
     let mut data = format!("{header}\n");
     for (t, n) in samples {
         data.push_str(&format!("S\t{t}\t{n}\n"));
+    }
+    for (id, n) in lengths {
+        data.push_str(&format!("L\t{n}\t{id}\n"));
     }
     for (id, t) in created {
         data.push_str(&format!("F\t{t}\t{id}\n"));
@@ -621,7 +768,7 @@ fn forecast(samples: &[(u64, u64)]) -> Option<f64> {
     Some(last as f64 / rate / 86400.)
 }
 
-fn size(bytes: u64) -> String {
+pub(crate) fn size(bytes: u64) -> String {
     let mut n = bytes as f64;
     for unit in ["B", "KiB", "MiB", "GiB"] {
         if n < 1024. {
@@ -689,6 +836,60 @@ fn changes(previous: &History, current: &Scan, free: u64) -> io::Result<String> 
     Ok(summary)
 }
 
+// Report only observed endpoints inside the window. Never extrapolate to a day.
+fn recent_balance(samples: &[(u64, u64)]) -> String {
+    let unavailable =
+        "Saldo recente indisponível. São necessárias duas medições ordenadas nas últimas 24 h.\n";
+    let Some(&(end, free)) = samples.last() else {
+        return unavailable.into();
+    };
+    if samples.windows(2).any(|w| w[0].0 >= w[1].0) {
+        return unavailable.into();
+    }
+    let recent = &samples[samples.partition_point(|&(t, _)| t < end.saturating_sub(86400))..];
+    if recent.len() < 2 {
+        return unavailable.into();
+    }
+    let (start, before) = recent[0];
+    let elapsed = end - start;
+    let gap = recent.windows(2).any(|w| w[1].0 - w[0].0 > 10800);
+    let note = if gap {
+        " Há lacunas acima de 3 h."
+    } else {
+        ""
+    };
+    format!(
+        "Saldo de espaço livre em {} h {} min {} s: {} ({} → {}).{}\n",
+        elapsed / 3600,
+        elapsed / 60 % 60,
+        elapsed % 60,
+        delta(before, free),
+        size(before),
+        size(free),
+        note
+    )
+}
+
+#[test]
+fn recent_balance_limits() {
+    for points in [
+        &[][..],
+        &[(1, 0)],
+        &[(1, 0), (86402, 1)],
+        &[(2, 0), (1, 1)],
+        &[(1, 1), (1, 2)],
+    ] {
+        assert!(recent_balance(points).contains("indisponível"));
+    }
+    let drop = recent_balance(&[(0, 900), (1, 8), (86401, 0)]);
+    assert!(drop.contains("24 h 0 min 0 s") && drop.contains("-8.0 B") && drop.contains("lacunas"));
+    let gain = recent_balance(&[(1, 0), (10801, 7)]);
+    assert!(gain.contains("+7.0 B") && !gain.contains("lacunas"));
+    assert!(recent_balance(&[(0, 0), (1, 0)]).contains("0 h 0 min 1 s: 0 B"));
+    let samples = hourly(&[(1, 20), (3601, 10)], 7201, 20).unwrap();
+    assert!(recent_balance(&samples).contains("2 h 0 min 0 s: 0 B"));
+}
+
 fn rapid_drop(samples: &[(u64, u64)], now: u64, free: u64) -> Option<String> {
     if samples.iter().any(|&(time, _)| time > now) {
         return None;
@@ -713,8 +914,22 @@ fn rapid_drop(samples: &[(u64, u64)], now: u64, free: u64) -> Option<String> {
             elapsed % 60
         )
     };
+    let gap = samples
+        .iter()
+        .map(|x| x.0)
+        .filter(|&t| t >= peak_time)
+        .chain(std::iter::once(now))
+        .try_fold(peak_time, |prev, t| {
+            (t >= prev && t - prev <= 10800).then_some(t)
+        })
+        .is_none();
+    let coverage = if gap {
+        " Há lacuna ou inconsistência nas amostras. A queda só foi medida entre os extremos."
+    } else {
+        ""
+    };
     Some(format!(
-        "ALERTA • O espaço livre da unidade caiu {} em {interval}. A causa ainda é desconhecida.\n",
+        "ALERTA • O espaço livre da unidade caiu {} em {interval}. A causa ainda é desconhecida.{coverage}\n",
         size(lost)
     ))
 }
@@ -762,9 +977,15 @@ fn monitor(root: &Path, history: &Path, s: &Scan, text: &mut String) -> io::Resu
         text.push_str("ALERTA • menos de 10% disponível\n");
     }
     let id = path_id(root);
-    let header = format!("Optimize 4 v1 {:?}", root);
-    let file = checked_dir(history, true)?.join(format!("storage-{id:016x}.dat"));
+    let header = format!("Optimize 4 v2 {:?}", root);
+    let file = checked_dir(history, true)?.join(format!("storage-{id:016x}.v2"));
     let mut previous = load(&file, &header)?;
+    if previous.samples.is_empty() {
+        previous = load(
+            &file.with_extension("dat"),
+            &format!("Optimize 4 v1 {:?}", root),
+        )?;
+    }
     let side = file.with_extension("space");
     let space_header = format!("Optimize space v1 {:?}", root);
     let partial = match load(&side, &space_header) {
@@ -794,7 +1015,12 @@ fn monitor(root: &Path, history: &Path, s: &Scan, text: &mut String) -> io::Resu
     if let Some(alert) = rapid_drop(history_samples, now, free) {
         text.push_str(&alert);
     }
+    if let Some(&(start, _)) = previous.samples.last() {
+        text.push_str(&format!("\nRESUMO DO INCIDENTE · intervalo de {} s entre análises completas\nProcesso não identificado. A variação da unidade inclui outros caminhos.\n",now-start));
+    }
     text.push_str(&changes(&previous, s, free)?);
+    let mut lengths = BTreeMap::new();
+    let mut grown = Vec::new();
     let mut created = BTreeMap::new();
     if s.errors > 0 {
         text.push_str("Análise parcial. A referência de pastas não será alterada.\n");
@@ -838,7 +1064,7 @@ fn monitor(root: &Path, history: &Path, s: &Scan, text: &mut String) -> io::Resu
     }
     if s.errors == 0 {
         // Only retain path fingerprints and creation times for the current top ten.
-        for Reverse((_, path)) in &s.largest {
+        for Reverse((bytes, path)) in &s.largest {
             let Ok(meta) = fs::symlink_metadata(path) else {
                 continue;
             };
@@ -853,11 +1079,32 @@ fn monitor(root: &Path, history: &Path, s: &Scan, text: &mut String) -> io::Resu
                     path.display()
                 ));
             }
+            if meta.len() == *bytes {
+                if previous.created.get(&key) == Some(&stamp) {
+                    if let Some(old) = previous.lengths.get(&key).filter(|old| **old < *bytes) {
+                        grown.push((*bytes - *old, path));
+                    }
+                }
+                lengths.insert(key, *bytes);
+            }
             created.insert(key, stamp);
+        }
+    }
+    if !grown.is_empty() {
+        grown.sort_unstable_by_key(|(n, p)| (Reverse(*n), *p));
+        text.push_str("\nARQUIVOS QUE CRESCERAM · entre os dez maiores das duas análises, mesmo caminho e data de criação\n");
+        for (n, p) in grown {
+            text.push_str(&format!(
+                "+{}   {}\n",
+                size(n),
+                p.strip_prefix(root).unwrap_or(p).display()
+            ));
         }
     }
     previous.samples = observations;
     text.push_str("\nESPAÇO LIVRE • última medição de cada hora com análise\n");
+    text.push_str(&hourly_coverage(&previous.samples));
+    text.push_str(&recent_balance(&previous.samples));
     if previous.samples.len() > 1 {
         text.push_str(&trend(&previous.samples));
     }
@@ -904,11 +1151,19 @@ fn monitor(root: &Path, history: &Path, s: &Scan, text: &mut String) -> io::Resu
             &previous.samples,
             &Sizes::new(),
             &BTreeMap::new(),
+            &BTreeMap::new(),
         )?;
         text.push_str("Somente o espaço livre foi salvo. Última análise completa preservada.\n");
         return Ok(());
     }
-    save(&file, &header, &previous.samples, &s.sizes, &created)
+    save(
+        &file,
+        &header,
+        &previous.samples,
+        &s.sizes,
+        &created,
+        &lengths,
+    )
 }
 
 /// Explorer is independent of the monitor and does not create snapshots.
@@ -923,7 +1178,7 @@ pub fn explore(path: &Path) -> String {
         Path::new(""),
         vec![(root.clone(), ".".into())],
         workers,
-        Some(SystemTime::now()),
+        Mode::Age(SystemTime::now()),
     );
     if CANCEL.load(std::sync::atomic::Ordering::Relaxed) {
         return "Análise cancelada. Histórico preservado.".into();
@@ -955,7 +1210,7 @@ pub fn explore(path: &Path) -> String {
     text.replace('\n', "\r\n")
 }
 
-fn delta(a: u64, b: u64) -> String {
+pub(crate) fn delta(a: u64, b: u64) -> String {
     if a == b {
         return "0 B".into();
     }
@@ -1037,6 +1292,7 @@ pub fn compare(path: &Path, other: &Path) -> String {
             ));
         }
     }
+    text.push_str("\r\nEsta comparação usa só tamanhos. Arquivos alterados com o mesmo tamanho não aparecem. Use Integridade para conferir o conteúdo.\r\n");
     text
 }
 
@@ -1046,13 +1302,28 @@ pub fn report(path: &Path, history: &Path) -> String {
         Err(e) => return format!("Não foi possível analisar: {e}"),
     };
     let history = std::path::absolute(history).unwrap_or_else(|_| history.to_owned());
-    let s = scan(&root, &history);
+    let started = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+    let previous = growth::open(&root, &history);
+    let workers = std::thread::available_parallelism().map_or(1, |n| n.get().min(4));
+    let mut s = traverse(
+        &root,
+        &history,
+        vec![(root.clone(), ".".into())],
+        workers,
+        Mode::Track(previous.since()),
+    );
+    growth::refresh(&root, &mut s);
     if CANCEL.load(std::sync::atomic::Ordering::Relaxed) {
         return "Análise cancelada. Histórico preservado.".into();
     }
     let mut text = format!("{}\n{} em {} arquivos (tamanho lógico)\n{} inacessíveis • {} links ou pontos de nova análise ignorados\n",root.display(),size(s.sizes.values().sum()),s.files,s.errors,s.links);
     if let Err(e) = monitor(&root, &history, &s, &mut text) {
         text.push_str(&format!("Histórico não salvo: {e}\n"));
+    } else if let Err(e) = growth::section(&root, &history, &s, previous, started, &mut text) {
+        text.push_str(&format!("Detalhe do histórico não salvo: {e}\n"));
     }
     if s.errors > 0 {
         text.push_str("Análise parcial. Falhas de acesso podem distorcer comparações.\n");
@@ -1186,7 +1457,14 @@ mod tests {
     fn search_filters_reject_invalid_values() {
         assert_eq!(
             filters("Minha Foto MIN:4 dias:7"),
-            Some(("minha foto".into(), 4194304, 7))
+            Some(SearchFilter {
+                needle: "minha foto".into(),
+                minimum: 4194304,
+                maximum: u64::MAX,
+                days: 7,
+                hours: None,
+                extension: None
+            })
         );
         for q in [
             "",
@@ -1341,7 +1619,15 @@ mod tests {
                 "hour {hour}"
             );
             let series = hourly(&before.samples, now, free).unwrap();
-            save(&file, header, &series, &Sizes::new(), &BTreeMap::new()).unwrap();
+            save(
+                &file,
+                header,
+                &series,
+                &Sizes::new(),
+                &BTreeMap::new(),
+                &BTreeMap::new(),
+            )
+            .unwrap();
             let saved = load(&file, header).unwrap();
             assert_eq!(saved.samples, series);
             assert_eq!(saved.samples.len(), (hour as usize + 1).min(30));
@@ -1355,6 +1641,34 @@ mod tests {
         fs::remove_dir(dir).unwrap();
     }
 
+    #[test]
+    fn migrate_legacy_without_overwrite() {
+        let base = std::env::temp_dir().join(format!(
+            "opt-migration-{}",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let root = base.join("input");
+        let history = base.join("history");
+        fs::create_dir_all(root.join("files")).unwrap();
+        fs::create_dir(&history).unwrap();
+        let root = checked_dir(&root, false).unwrap();
+        let id = path_id(&root);
+        let legacy = history.join(format!("storage-{id:016x}.dat"));
+        let data = format!("Optimize 4 v1 {:?}\nS\t1\t1000\nD\t1\tfiles\n", root);
+        fs::write(&legacy, &data).unwrap();
+        fs::write(root.join("files/a.txt"), b"abc").unwrap();
+        let out = report(&root, &history);
+        assert!(
+            out.contains("+2.0 B   files") && !out.contains("ARQUIVOS QUE CRESCERAM"),
+            "{out}"
+        );
+        assert!(legacy.with_extension("v2").exists());
+        assert_eq!(fs::read_to_string(legacy).unwrap(), data);
+        fs::remove_dir_all(base).unwrap();
+    }
     #[test]
     fn compares_without_modifying_input() {
         let base = std::env::temp_dir().join(format!(
@@ -1379,7 +1693,13 @@ mod tests {
         let first = report(&root, &history);
         assert!(first.contains("Primeira análise"), "{first}");
         fs::write(&file, "abcdef").unwrap();
-        assert!(report(&root, &history).contains("+3.0 B   dados"));
+        let growth = report(&root, &history);
+        assert!(
+            growth.contains("+3.0 B   dados")
+                && growth.contains(r"+3.0 B   dados\a.txt")
+                && growth.contains("Processo não identificado"),
+            "{growth}"
+        );
         assert_eq!(fs::read(&file).unwrap(), b"abcdef");
         let snapshot = fs::read_dir(&history)
             .unwrap()
@@ -1407,6 +1727,58 @@ mod tests {
         assert!(report(&root, &history).contains("-5.0 B   dados"));
         fs::remove_dir_all(base).unwrap();
     }
+}
+
+// Retained hourly buckets cannot establish uptime or the original polling frequency.
+fn hourly_coverage(samples: &[(u64, u64)]) -> String {
+    let Some(&(first, _)) = samples.first() else {
+        return "Sem medições horárias.\n".into();
+    };
+    let mut count = 1u64;
+    let mut last = first;
+    let mut longest = 0;
+    for &(t, _) in &samples[1..] {
+        if t <= last {
+            return "Cobertura horária indisponível. Horários repetidos ou fora de ordem.\n".into();
+        }
+        if t / 3600 != last / 3600 {
+            count += 1;
+        }
+        longest = longest.max(t - last);
+        last = t;
+    }
+    let span = last / 3600 - first / 3600 + 1;
+    let mut summary = format!(
+        "Histórico retido: {count} de {span} faixas horárias com medição. Sem dados em {}.\n",
+        span - count
+    );
+    if samples.len() > 1 {
+        summary.push_str(&format!(
+            "Maior intervalo entre registros retidos: {} h {} min {} s.\n",
+            longest / 3600,
+            longest / 60 % 60,
+            longest % 60
+        ));
+    }
+    summary
+}
+
+#[test]
+fn coverage_retained_buckets() {
+    assert!(hourly_coverage(&[]).contains("Sem medições"));
+    assert!(hourly_coverage(&[(100, 0)]).contains("1 de 1"));
+    let text = hourly_coverage(&[(3599, 5), (3600, 0), (3610, 2), (14411, 0)]);
+    assert!(
+        text.contains("3 de 5")
+            && text.contains("Sem dados em 2.")
+            && text.contains("3 h 0 min 1 s")
+    );
+    for t in [0, 1] {
+        assert!(hourly_coverage(&[(1, 1), (t, 2)]).contains("indisponível"));
+    }
+    let series: Vec<_> = (0..97).map(|i| (900 * i, 0)).collect();
+    let retained = hourly(&series[..96], 86400, 0).unwrap();
+    assert!(hourly_coverage(&retained).contains("25 de 25"));
 }
 
 fn continuous(series: &[(u64, u64)]) -> &[(u64, u64)] {
@@ -1488,4 +1860,135 @@ fn reject_unmarked_fixture() {
     assert!(fixture(&root).is_err());
     assert_eq!(fs::read_dir(&root).unwrap().count(), 0);
     fs::remove_dir(root).unwrap();
+}
+
+pub(crate) fn check_log_parent(path: &Path) -> io::Result<()> {
+    checked_dir(path, false).map(|_| ())
+}
+
+#[test]
+fn rapid_drop_gap_coverage() {
+    let gib = 1u64 << 30;
+    let check =
+        |samples: &[(u64, u64)], now| rapid_drop(samples, now, gib).unwrap().contains("lacuna");
+    assert!(!check(&[(0, 4 * gib)], 10800));
+    assert!(check(&[(0, 4 * gib)], 10801));
+    assert!(check(&[(0, 4 * gib), (11000, 3 * gib)], 11100));
+    assert!(!check(&[(0, 2 * gib), (11000, 4 * gib)], 11100));
+}
+
+#[test]
+fn search_names_the_wrong_filter() {
+    for (q, part) in [
+        ("foto min:abc", "Filtro inválido   min:abc"),
+        ("ext:.zip", "Filtro inválido   ext:.zip"),
+        ("tipo:zip", "Filtro desconhecido   tipo:zip"),
+        ("min:1 min:2", "Filtro repetido   min:2"),
+        ("min:3 max:2", "maior que"),
+        ("dias:2 ultimas:47", "Nenhum arquivo atende"),
+    ] {
+        let text = search(Path::new(r"C:\"), q);
+        assert!(text.starts_with(&parse_filters(q).unwrap_err()) && text.contains(part));
+        assert!(text.ends_with(HELP));
+    }
+    assert_eq!(search(Path::new(r"C:\"), " "), HELP);
+}
+#[test]
+fn search_range_and_extension() {
+    let q = filters("Foto ext:ZIP max:2 min:1 dias:5").unwrap();
+    for (name, len, found) in [
+        ("foto.ZIP", 1048576, true),
+        ("Foto.zip", 2097152, true),
+        ("foto.zip.bak", 1048576, false),
+        ("foto.zip", 1048575, false),
+        ("foto.zip", 2097153, false),
+        ("other.zip", 1048576, false),
+    ] {
+        assert_eq!(q.matches(name.as_ref(), len), found);
+    }
+    let zero = filters("max:0").unwrap();
+    assert!(zero.matches("empty".as_ref(), 0));
+    assert!(!zero.matches("other".as_ref(), 1));
+    for bad in [
+        "ext:",
+        "ext:zip ext:exe",
+        "ext:*.zip",
+        "ext:../",
+        "max:-1",
+        "min:3 max:2",
+        "max:0 max:1",
+        "max:18446744073709551615",
+    ] {
+        assert!(filters(bad).is_none());
+    }
+}
+#[test]
+fn search_disposable_tree() -> io::Result<()> {
+    let root = std::env::temp_dir().join(format!(
+        "OptSearch-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&root)?;
+    fs::write(root.join("match.ZIP"), [])?;
+    fs::write(root.join("other.zip"), [1])?;
+    fs::write(root.join("suffix.zip.bak"), [])?;
+    let text = search(&root, "ext:zip max:0");
+    assert!(
+        text.contains("match.ZIP")
+            && !text.contains("other.zip")
+            && !text.contains("suffix.zip.bak")
+    );
+    fs::remove_dir_all(root)?;
+    Ok(())
+}
+
+#[test]
+fn recent_window() {
+    use std::time::Duration;
+    let q = filters("ext:zip dias:1 ultimas:48").unwrap();
+    assert!(!q.within_age(Duration::from_secs(86399)));
+    assert!(q.within_age(Duration::from_secs(86400)));
+    assert!(q.within_age(Duration::from_secs(172800)));
+    assert!(!q.within_age(Duration::from_secs(172800) + Duration::from_nanos(1)));
+    for bad in [
+        "ultimas:0",
+        "ultimas:-1",
+        "ultimas:1 ultimas:2",
+        "dias:2 ultimas:47",
+        "ultimas:18446744073709551615",
+    ] {
+        assert!(filters(bad).is_none());
+    }
+}
+#[test]
+fn recent_files_fixture() -> io::Result<()> {
+    use std::time::Duration;
+    let now = SystemTime::now();
+    let root = std::env::temp_dir().join(format!(
+        "OptRecent-{}-{}",
+        std::process::id(),
+        now.duration_since(UNIX_EPOCH).unwrap().as_nanos()
+    ));
+    fs::create_dir(&root)?;
+    for (name, time) in [
+        ("match.zip", now - Duration::from_secs(5400)),
+        ("future.zip", now + Duration::from_secs(3600)),
+        ("old.zip", now - Duration::from_secs(90000)),
+        ("other.bin", now),
+    ] {
+        fs::File::create_new(root.join(name))?.set_modified(time)?;
+    }
+    let result = search(&root, "ext:zip max:0 ultimas:24");
+    assert!(
+        result.contains("match.zip") && result.contains("1 h 30 min") && !result.contains("min d")
+    );
+    for name in ["future.zip", "old.zip", "other.bin"] {
+        assert!(!result.contains(name));
+    }
+    fs::remove_dir_all(root)?;
+    Ok(())
 }

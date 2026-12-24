@@ -13,6 +13,24 @@ $ProgressPreference = 'SilentlyContinue'
 $WarningPreference = 'SilentlyContinue'
 $ErrorActionPreference = 'Stop'
 $env:PSModulePath = "$PSHOME\Modules"
+function state($s) {
+    switch ([string]$s) {
+        'Running' { 'em execução' }
+        'Stopped' { 'parado' }
+        'Paused' { 'pausado' }
+        { $_ -in 'Start Pending','StartPending' } { 'iniciando' }
+        { $_ -in 'Stop Pending','StopPending' } { 'parando' }
+        'Ready' { 'pronta' }
+        'Queued' { 'na fila' }
+        'Disabled' { 'desativado' }
+        'Manual' { 'manual' }
+        'Automatic' { 'automático' }
+        'Healthy' { 'íntegro' }
+        'Warning' { 'atenção' }
+        'Unhealthy' { 'com falha' }
+        default { $_ }
+    }
+}
 function line($label,$value) {
     if ([string]::IsNullOrWhiteSpace($value)) { $value = 'indisponível' }
     $value = ([string]$value) -replace '[\p{Cc}\p{Cf}]',' '
@@ -31,7 +49,7 @@ try {
         line 'Interface' $d.BusType
         line 'Tipo' $d.MediaType
         line 'Firmware' $d.FirmwareVersion
-        line 'Estado' $d.HealthStatus
+        line 'Estado' (state $d.HealthStatus)
         if ($d.HealthStatus -in 'Warning','Unhealthy') { 'ALERTA  •  Verifique seus backups e a unidade.' }
         try {
             $r = Get-StorageReliabilityCounter -PhysicalDisk $d
@@ -167,7 +185,7 @@ const MAINTENANCE: &str = r#"
 foreach ($name in 'wuauserv','BITS','TrustedInstaller') {
     try {
         $svc = Get-Service -Name $name
-        line $name "$($svc.Status) • $($svc.StartType)"
+        line $name "$(state $svc.Status) • $(state $svc.StartType)"
     } catch { line $name $null }
 }
 'Serviços sob demanda podem ficar parados normalmente.'
@@ -241,15 +259,7 @@ try {
 } catch { 'Falha ao consultar volumes.' }
 'O indicador não comprova integridade. Nenhuma verificação ou correção foi iniciada.'
 'PLANO DE ENERGIA'
-try {
-    $plan = (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes').ActivePowerScheme
-    switch ($plan) {
-        '381b4222-f694-41f0-9685-ff5bb260df2e' { 'Equilibrado' }
-        '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c' { 'Alto desempenho' }
-        'a1841308-3541-4fab-bc81-f71556f20b4a' { 'Economia de energia' }
-        default { line 'Plano ativo' $plan }
-    }
-} catch { 'Plano ativo indisponível.' }
+'OPT-PLAN'
 ''
 'PONTOS DE RESTAURAÇÃO  •  Até 5 recentes'
 try {
@@ -257,7 +267,19 @@ try {
         Sort-Object SequenceNumber -Descending | Select-Object -First 5)
     if (!$points.Count) { 'Nenhum ponto retornado pelo Windows.' }
     foreach ($point in $points) { line "Ponto $($point.SequenceNumber)" $point.CreationTime }
-} catch { 'Pontos de restauração indisponíveis para esta consulta.' }
+} catch {
+    'A lista completa exige administrador. Abra Restaurar sistema para vê-la.'
+    try {
+        $made = Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='System Restore'; Id=8194} -MaxEvents 1 -ErrorAction Stop
+        line 'Última criação registrada' "$($made.TimeCreated.ToString('dd/MM/yyyy HH:mm')) • $($made.Properties[1].Value)"
+        'O Windows pode ter removido esse ponto depois.'
+    } catch { 'Nenhuma criação encontrada no registro de eventos.' }
+}
+try {
+    $on = (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore' -ErrorAction Stop).RPSessionInterval
+    if ($on -eq 0) { 'Proteção do Sistema   parece desligada' }
+    elseif ($on -eq 1) { 'Proteção do Sistema   ligada em pelo menos uma unidade' }
+} catch { }
 ''
 'TRIM  •  Política do sistema de arquivos'
 try {
@@ -335,6 +357,11 @@ pub fn system() -> String {
 }
 pub fn maintenance() -> String {
     let mut raw = query(MAINTENANCE);
+    let plan = crate::power::active_name().map_or_else(
+        || "Plano ativo indisponível.".into(),
+        |n| format!("Plano ativo   {n}"),
+    );
+    raw = raw.replacen("OPT-PLAN", &plan, 1);
     raw.push_str(&previews());
     let Some(marker) = raw.lines().find(|line| line.starts_with("OPT-WU|")) else {
         return raw;
@@ -435,6 +462,7 @@ mod tests {
         ] {
             assert!(s.contains(title), "{s}");
         }
+        assert!(s.contains("Plano ativo") && !s.contains("OPT-PLAN"), "{s}");
     }
     #[test]
     #[ignore = "Requer Windows PowerShell local"]

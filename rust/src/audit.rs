@@ -92,32 +92,54 @@ fn append(dir: &Path, action: &str, summary: &str) -> Result<(), String> {
     } else {
         "registrada"
     };
-    for slot in 0..LIMIT {
-        let path = dir.join(format!("event-{slot:03}.txt"));
-        match OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .share_mode(0)
-            .custom_flags(FLAGS)
-            .open(path)
-        {
-            Ok(mut f) => {
-                return writeln!(f, "{now}\t{action}\t{status}")
-                    .and_then(|_| f.sync_all())
-                    .map_err(|_| "Falha de gravação.".into())
+    // A second pass runs only after one old record made room for this one.
+    for attempt in 0..2 {
+        for slot in 0..LIMIT {
+            let path = dir.join(format!("event-{slot:03}.txt"));
+            match OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .share_mode(0)
+                .custom_flags(FLAGS)
+                .open(path)
+            {
+                Ok(mut f) => {
+                    return writeln!(f, "{now}\t{action}\t{status}")
+                        .and_then(|_| f.sync_all())
+                        .map_err(|_| "Falha de gravação.".into())
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(_) => return Err(INVALID.into()),
             }
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(_) => return Err(INVALID.into()),
+        }
+        if attempt == 0 {
+            let slot = expendable(&events(dir)?).ok_or(INVALID)?;
+            fs::remove_file(dir.join(format!("event-{slot:03}.txt")))
+                .map_err(|_| "Histórico cheio e o registro mais antigo não pôde ser removido.")?;
         }
     }
-    Err("Histórico cheio (200 registros). Nenhum registro removido.".into())
+    Err(INVALID.into())
+}
+
+const SNAPSHOT: &str = "Registrar snapshot";
+/// Periodic snapshots leave first, so monitoring never pushes out the record of
+/// a removal, repair or restoration. Without snapshots, the oldest record leaves.
+fn expendable(events: &[(u64, usize, String)]) -> Option<usize> {
+    let oldest = |snapshots: bool| {
+        events
+            .iter()
+            .filter(|(_, _, line)| !snapshots || line.starts_with(SNAPSHOT))
+            .min_by_key(|(t, slot, _)| (*t, *slot))
+            .map(|(_, slot, _)| *slot)
+    };
+    oldest(true).or_else(|| oldest(false))
 }
 
 pub fn record(action: &str, summary: &str) -> Result<(), String> {
     append(&root()?, action, summary)
 }
 
-fn read(dir: &Path) -> Result<String, String> {
+fn events(dir: &Path) -> Result<Vec<(u64, usize, String)>, String> {
     check(dir, false)?;
     let mut events = vec![];
     for slot in 0..LIMIT {
@@ -158,7 +180,12 @@ fn read(dir: &Path) -> Result<String, String> {
         events.push((t, slot, format!("{action}   •   {status}")));
     }
     events.sort_unstable();
-    let mut text=format!("Histórico local • {} de {LIMIT} registros\r\nSem caminhos ou conteúdo dos relatórios. Horários UTC.\r\n",events.len());
+    Ok(events)
+}
+
+fn read(dir: &Path) -> Result<String, String> {
+    let events = events(dir)?;
+    let mut text=format!("Histórico local • {} de {LIMIT} registros\r\nAo atingir o limite, os snapshots mais antigos saem primeiro.\r\nSem caminhos ou conteúdo dos relatórios. Horários UTC.\r\n",events.len());
     for (t, _, line) in events.into_iter().rev() {
         let epoch = (t as i64)
             .checked_mul(10_000_000)
@@ -205,6 +232,43 @@ mod tests {
         let log = read(&dir).unwrap();
         assert!(log.contains("Monitor") && log.contains("cancelada") && !log.contains("private"));
         assert_eq!(first, fs::read(dir.join("event-000.txt")).unwrap());
+        fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn full_history_keeps_removals_and_drops_old_snapshots() {
+        let line = |t, slot, action: &str| (t, slot, format!("{action}   •   registrada"));
+        let list = [
+            line(5, 0, "Limpar selecionados"),
+            line(9, 1, SNAPSHOT),
+            line(7, 2, SNAPSHOT),
+        ];
+        assert_eq!(expendable(&list), Some(2));
+        assert_eq!(expendable(&list[..1]), Some(0));
+        assert_eq!(expendable(&[]), None);
+        let dir = std::env::temp_dir().join(format!(
+            "audit-full-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir(&dir).unwrap();
+        for slot in 0..LIMIT {
+            let action = if slot == 0 { "Excluir item" } else { SNAPSHOT };
+            fs::write(
+                dir.join(format!("event-{slot:03}.txt")),
+                format!("{}\t{action}\tregistrada\n", 1000 + slot),
+            )
+            .unwrap();
+        }
+        append(&dir, "Limpar selecionados", "Limpeza concluída").unwrap();
+        append(&dir, SNAPSHOT, "").unwrap();
+        let all = events(&dir).unwrap();
+        assert_eq!(all.len(), LIMIT);
+        assert_eq!(all[0].0, 1000, "the removal record must survive");
+        assert_eq!(all[1].0, 1003);
+        assert!(all.iter().any(|e| e.2.starts_with("Limpar selecionados")));
         fs::remove_dir_all(dir).unwrap();
     }
 }

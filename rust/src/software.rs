@@ -8,7 +8,20 @@ function clean($value, $length) {
     if ($s.Length -gt $length) { return $s.Substring(0,$length - 1) + '…' }
     return $s
 }
-'OPTIMIZE-INVENTORY-1'
+# Assign an ephemeral number per reported path. Do not touch paths or include
+# them in the report. A zero means missing, ambiguous or unsupported metadata.
+$paths = [System.Collections.Generic.Dictionary[string,int]]::new([StringComparer]::OrdinalIgnoreCase)
+function locationId($value) {
+    if ($value -isnot [string] -or $value.Length -gt 1024) { return 0 }
+    $path = $value.Replace('/','\').TrimEnd('\')
+    if ($path -notmatch '^[A-Za-z]:\\[^\\]' -or $path.Substring(3) -match '[\p{Cc}\p{Cf}:"*?<>|%~]') { return 0 }
+    foreach ($part in $path.Substring(3).Split('\')) {
+        if (!$part -or $part -match '[. ]$|^(CON|PRN|AUX|NUL|COM\d|LPT\d)(\.|$)') { return 0 }
+    }
+    if (!$paths.ContainsKey($path)) { $paths.Add($path,($paths.Count+1)) }
+    return $paths[$path]
+}
+'OPTIMIZE-INVENTORY-2'
 $bytes = 0
 function emitLine($row, $limit) {
     $script:bytes += [Text.Encoding]::UTF8.GetByteCount($row) + 2
@@ -36,11 +49,20 @@ foreach ($view in @(
                 $entry = $key.OpenSubKey($name,$false)
                 if (!$entry) { $partial = $true; continue }
                 if ($entry.GetValue('SystemComponent',0,1) -eq 1) { continue }
-                $app = clean $entry.GetValue('DisplayName','',1) 120
+                $nameRaw = $entry.GetValue('DisplayName','',1)
+                $app = clean $nameRaw 120
                 if (!$app) { continue }
-                $publisher = clean $entry.GetValue('Publisher','',1) 80
-                $version = clean $entry.GetValue('DisplayVersion','',1) 48
-                emitLine "A|$($view[0])|$app|$publisher|$version" 82000
+                $pubRaw = $entry.GetValue('Publisher','',1)
+                $verRaw = $entry.GetValue('DisplayVersion','',1)
+                $publisher = clean $pubRaw 80
+                $version = clean $verRaw 48
+                $id = 0
+                if ($nameRaw -is [string] -and $pubRaw -is [string] -and $verRaw -is [string] -and
+                    $app -ceq $nameRaw.Trim() -and $publisher -ceq $pubRaw.Trim() -and $version -ceq $verRaw.Trim()) {
+                    try { $id = locationId ($entry.GetValue('InstallLocation','',1)) }
+                    catch { $partial = $true }
+                }
+                emitLine "A|$($view[0])|$app|$publisher|$version|$id" 82000
                 if ($bytes -gt 82000) { $partial = $true }
             } catch { $partial = $true }
             finally { if ($entry) { $entry.Close() } }
@@ -81,10 +103,12 @@ fn display(s: &str) -> &str {
 
 fn render(raw: &str) -> String {
     let mut lines = raw.lines();
-    if lines.next() != Some("OPTIMIZE-INVENTORY-1") {
+    if lines.next() != Some("OPTIMIZE-INVENTORY-2") {
         return format!("Inventário indisponível. {}", raw.trim());
     }
     let mut apps = BTreeMap::new();
+    let mut locations = BTreeMap::new();
+    let mut unknown = 0;
     let mut drivers = BTreeSet::new();
     let mut incomplete = false;
     let mut driver_status = "";
@@ -94,7 +118,11 @@ fn render(raw: &str) -> String {
         }
         let fields: Vec<_> = row.split('|').collect();
         match fields.as_slice() {
-            ["A", scope, name, publisher, version] if !name.is_empty() => {
+            ["A", scope, name, publisher, version, id] if !name.is_empty() => {
+                let Ok(location) = id.parse::<u32>() else {
+                    incomplete = true;
+                    continue;
+                };
                 let label = match *scope {
                     "PC64" => "PC 64",
                     "PC32" => "PC 32",
@@ -103,6 +131,14 @@ fn render(raw: &str) -> String {
                     _ => continue,
                 };
                 let key = (name.to_lowercase(), publisher.to_lowercase());
+                if location == 0 || publisher.is_empty() || version.is_empty() {
+                    unknown += 1;
+                } else {
+                    locations
+                        .entry((key.clone(), *version))
+                        .or_insert_with(BTreeSet::new)
+                        .insert(location);
+                }
                 let (_, _, entries) =
                     apps.entry(key)
                         .or_insert((*name, *publisher, BTreeSet::new()));
@@ -127,30 +163,32 @@ fn render(raw: &str) -> String {
         "{} grupos por nome e fabricante. Registros idênticos na mesma visão foram agrupados.",
         apps.len()
     );
-    out.push_str("\nPOSSÍVEIS DUPLICATAS\nVersões ou registros de 32 e 64 bits podem coexistir. Confirme antes de remover qualquer item.\n");
+    out.push_str("\nPOSSÍVEIS INSTALAÇÕES DUPLICADAS\nMesmo nome, fabricante e versão em pastas declaradas distintas. Registros não confirmam a existência dos arquivos. Arquiteturas diferentes podem coexistir.\n");
+    if unknown > 0 {
+        let _ = writeln!(
+            out,
+            "Registros sem dados suficientes para comparar: {unknown}."
+        );
+    }
     let mut count = 0;
-    for (name, publisher, entries) in apps.values() {
-        if entries.len() < 2
-            || publisher.is_empty()
-            || name.contains('…')
-            || publisher.contains('…')
-        {
+    for ((key, version), folders) in locations {
+        if folders.len() < 2 {
             continue;
         }
         count += 1;
         if count <= 20 {
+            let (name, publisher, _) = &apps[&key];
             let _ = writeln!(
                 out,
-                "• {name} • {publisher} • {} registros distintos",
-                entries.len()
+                "• {name} • {publisher} • versão {version} • {} pastas declaradas",
+                folders.len()
             );
         }
     }
     if count == 0 {
-        out.push_str("Sem indícios entre os registros identificados com fabricante.\n");
-    }
-    if count > 20 {
-        let _ = writeln!(out, "Exibindo 20 de {count} possíveis duplicatas.");
+        out.push_str("Sem indícios nos registros comparáveis desta coleta.\n");
+    } else if count > 20 {
+        let _ = writeln!(out, "Exibindo 20 de {count} grupos.");
     }
     out.push_str("\nPROGRAMAS • Nome, fabricante, visão do registro e versão\n");
     for (name, publisher, entries) in apps.values() {
@@ -187,21 +225,39 @@ pub fn report() -> String {
 mod tests {
     use super::*;
     #[test]
-    fn hints_need_distinct_records_with_matching_publisher() {
-        let base = "OPTIMIZE-INVENTORY-1\nA|PC64|Editor|A|1\nA|PC64|Editor|A|1\nA|PC32|Editor|B|1\nA|USER|Unknown||1\nA|USER|Unknown||2";
+    fn only_same_release_in_distinct_locations_is_a_hint() {
+        let base="OPTIMIZE-INVENTORY-2\nA|PC64|Editor|A|1|1\nA|USER|editor|a|1|1\nA|PC32|Editor|B|1|2\nA|USER|Editor|A|2|3";
         assert!(render(base).contains("Sem indícios"));
-        assert!(render(&format!("{base}\nA|USER|editor|a|2")).contains("2 registros distintos"));
+        let result = render(&format!("{base}\nA|PC64|Editor|A|1|2\nA|PC32|Editor|A|1|2"));
+        assert_eq!(result.matches("versão 1 • 2 pastas declaradas").count(), 1);
+        assert!(!result.contains("versão 2 •"));
+    }
+    #[test]
+    fn missing_version_publisher_or_path_never_creates_a_hint() {
+        let result=render("OPTIMIZE-INVENTORY-2\nA|USER|A|B|1|0\nA|PC64|A|B|1|1\nA|PC64|A|B||1\nA|PC64|A|B||2\nA|USER|A||1|1\nA|USER|A||1|2");
+        assert!(result.contains("Sem indícios"));
+        assert!(result.contains("sem dados suficientes para comparar: 5."));
+    }
+    #[test]
+    fn duplicate_hints_are_bounded() {
+        let mut raw = String::from("OPTIMIZE-INVENTORY-2\n");
+        for i in 0..22 {
+            writeln!(raw, "A|PC64|Programa {i}|A|1|1\nA|PC64|Programa {i}|A|1|2").unwrap();
+        }
+        let result = render(&raw);
+        assert_eq!(result.matches(" • 2 pastas declaradas").count(), 20);
+        assert!(result.contains("20 de 22 grupos"));
     }
     #[test]
     fn handles_unavailable_drivers_and_partial_access() {
         let result =
-            render("OPTIMIZE-INVENTORY-1\nPARTIAL\nA|PC32|Áudio|Desenvolvedor|3\nDRIVERS_ERROR");
+            render("OPTIMIZE-INVENTORY-2\nPARTIAL\nA|PC32|Áudio|Desenvolvedor|3|0\nDRIVERS_ERROR");
         assert!(result.contains("Áudio • Desenvolvedor • PC 32 (3)"));
         assert!(result.contains("Inventário parcial") && result.contains("drivers indisponível"));
     }
     #[test]
     fn ignores_malformed_records_and_groups_driver_versions() {
-        let result = render("OPTIMIZE-INVENTORY-1\nA|PC32|leak|A|2|extra\nD|GPU|Vendor|1\nD|GPU|Vendor|1\nD|GPU|Vendor|2");
+        let result = render("OPTIMIZE-INVENTORY-2\nA|PC32|leak|A|2|extra\nD|GPU|Vendor|1\nD|GPU|Vendor|1\nD|GPU|Vendor|2");
         assert!(!result.contains("leak"));
         assert!(result.contains("2 combinações"));
     }

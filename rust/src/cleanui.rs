@@ -1,0 +1,170 @@
+//! Checkbox list for the cleaning panel. Holds no plan of its own: rows and
+//! masks always refer to the current preview kept by cleaner::clean.
+use super::*;
+use cleaner::clean;
+
+pub const LIST: i32 = 85;
+pub const REOPEN: i32 = 88;
+const EXTENDED: usize = (LVS_EX_CHECKBOXES | LVS_EX_FULLROWSELECT) as usize;
+
+pub fn panel(current: usize) -> bool {
+    matches!(current, 44 | 49)
+}
+
+pub unsafe fn create(h: HWND, normal: HFONT, small: HFONT) {
+    InitCommonControlsEx(&INITCOMMONCONTROLSEX {
+        dwSize: std::mem::size_of::<INITCOMMONCONTROLSEX>() as u32,
+        dwICC: ICC_LISTVIEW_CLASSES,
+    });
+    control(
+        h,
+        LIST,
+        "SysListView32",
+        "",
+        WS_TABSTOP
+            | WS_BORDER
+            | LVS_REPORT
+            | LVS_NOCOLUMNHEADER
+            | LVS_SINGLESEL
+            | LVS_SHOWSELALWAYS,
+        [0, 0, 100, 100],
+        normal,
+    );
+    let list = GetDlgItem(h, LIST);
+    SendMessageW(
+        list,
+        LVM_SETEXTENDEDLISTVIEWSTYLE,
+        EXTENDED,
+        EXTENDED as isize,
+    );
+    for i in 0..4usize {
+        let column = LVCOLUMNW {
+            mask: LVCF_WIDTH,
+            cx: 100,
+            ..std::mem::zeroed()
+        };
+        SendMessageW(
+            list,
+            LVM_INSERTCOLUMNW,
+            i,
+            (&column as *const LVCOLUMNW) as isize,
+        );
+    }
+    for (id, label) in [(86, "Analisar"), (87, "Limpar selecionados")] {
+        control(
+            h,
+            id,
+            "BUTTON",
+            label,
+            WS_TABSTOP | BS_OWNERDRAW as u32,
+            [0, 0, 110, 30],
+            normal,
+        );
+    }
+    control(
+        h,
+        REOPEN,
+        "BUTTON",
+        "Fechar e reabrir apps",
+        WS_TABSTOP | BS_AUTOCHECKBOX as u32,
+        [0, 0, 180, 30],
+        small,
+    );
+}
+
+pub unsafe fn colors(h: HWND) {
+    let list = GetDlgItem(h, LIST);
+    SendMessageW(list, LVM_SETBKCOLOR, 0, navigation::card() as isize);
+    SendMessageW(list, LVM_SETTEXTBKCOLOR, 0, navigation::card() as isize);
+    SendMessageW(list, LVM_SETTEXTCOLOR, 0, navigation::ink() as isize);
+}
+
+/// Places the controls and returns the top of the text report.
+pub unsafe fn layout(h: HWND, state: isize, width: i32, bottom: i32) -> Option<i32> {
+    let visible = panel(state.unsigned_abs());
+    let show = |id: i32, on: bool| {
+        ShowWindow(GetDlgItem(h, id), if on { SW_SHOWNA } else { SW_HIDE });
+    };
+    for id in [86, 87, REOPEN] {
+        show(id, visible && state > 0);
+    }
+    let list = GetDlgItem(h, LIST);
+    let filled = state == 44 && SendMessageW(list, LVM_GETITEMCOUNT, 0, 0) > 0;
+    show(LIST, filled);
+    if !visible {
+        return None;
+    }
+    MoveWindow(GetDlgItem(h, 86), 238, 86, 104, 30, 1);
+    MoveWindow(GetDlgItem(h, 87), 350, 86, 176, 30, 1);
+    MoveWindow(GetDlgItem(h, REOPEN), 540, 88, 200, 26, 1);
+    if !filled {
+        return Some(130);
+    }
+    let height = ((bottom - 44 - 130) * 55 / 100).max(120);
+    MoveWindow(list, 238, 130, width, height, 1);
+    let usable = (width - 30).max(300);
+    for (i, share) in [34, 15, 12, 39].into_iter().enumerate() {
+        SendMessageW(list, LVM_SETCOLUMNWIDTH, i, (usable * share / 100) as isize);
+    }
+    colors(h);
+    Some(130 + height + 8)
+}
+
+pub unsafe fn fill(h: HWND) {
+    let list = GetDlgItem(h, LIST);
+    SendMessageW(list, LVM_DELETEALLITEMS, 0, 0);
+    for (row, data) in clean::rows().into_iter().enumerate() {
+        for (column, text) in data.columns.iter().enumerate() {
+            let mut text = w(text);
+            let item = LVITEMW {
+                mask: LVIF_TEXT,
+                iItem: row as i32,
+                iSubItem: column as i32,
+                pszText: text.as_mut_ptr(),
+                ..std::mem::zeroed()
+            };
+            let message = if column == 0 {
+                LVM_INSERTITEMW
+            } else {
+                LVM_SETITEMW
+            };
+            SendMessageW(list, message, 0, (&item as *const LVITEMW) as isize);
+        }
+        // State image 2 is checked, 1 is unchecked.
+        let item = LVITEMW {
+            stateMask: LVIS_STATEIMAGEMASK,
+            state: if data.suggested { 2 << 12 } else { 1 << 12 },
+            ..std::mem::zeroed()
+        };
+        SendMessageW(
+            list,
+            LVM_SETITEMSTATE,
+            row,
+            (&item as *const LVITEMW) as isize,
+        );
+    }
+}
+
+pub unsafe fn mask(h: HWND) -> u64 {
+    let list = GetDlgItem(h, LIST);
+    let n = SendMessageW(list, LVM_GETITEMCOUNT, 0, 0).clamp(0, 64) as usize;
+    (0..n)
+        .filter(|&i| {
+            SendMessageW(list, LVM_GETITEMSTATE, i, LVIS_STATEIMAGEMASK as isize) >> 12 == 2
+        })
+        .fold(0, |m, i| m | (1 << i))
+}
+
+/// Keep the running total visible while boxes are toggled.
+pub unsafe fn notify(h: HWND, data: isize) {
+    let header = &*(data as *const NMHDR);
+    if header.idFrom == LIST as usize
+        && header.code == LVN_ITEMCHANGED
+        && GetWindowLongPtrW(h, GWLP_USERDATA) == 44
+    {
+        let change = &*(data as *const NMLISTVIEW);
+        if (change.uNewState ^ change.uOldState) & LVIS_STATEIMAGEMASK != 0 {
+            set(h, 19, &clean::selected(mask(h)));
+        }
+    }
+}

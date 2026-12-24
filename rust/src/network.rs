@@ -11,17 +11,107 @@ use std::{
 };
 use windows_sys::Win32::{
     Foundation::{ERROR_INSUFFICIENT_BUFFER, ERROR_SUCCESS},
-    NetworkManagement::{IpHelper::*, Ndis::IfOperStatusUp},
-    Networking::WinSock::{AF_INET, AF_INET6},
+    NetworkManagement::{
+        IpHelper::*,
+        Ndis::{IfOperStatusUp, MediaConnectStateDisconnected, NET_IF_ADMIN_STATUS_DOWN},
+    },
+    Networking::WinSock::{AF_INET, AF_INET6, AF_UNSPEC},
 };
 
 struct Adapter {
     name: String,
     received: u64,
     sent: u64,
+    link: [u64; 2],
+    faults: [u64; 4],
+    hardware: bool,
 }
 
-fn adapters() -> Result<BTreeMap<u64, Adapter>, u32> {
+/// Counters of physical Wi-Fi and Ethernet adapters, without the filter layers
+/// that Windows lists with the same traffic.
+pub fn hardware() -> Result<BTreeMap<u64, [u64; 2]>, u32> {
+    Ok(adapters()?
+        .active
+        .into_iter()
+        .filter(|(_, a)| a.hardware)
+        .map(|(id, a)| (id, [a.received, a.sent]))
+        .collect())
+}
+
+#[derive(Default)]
+struct Snapshot {
+    active: BTreeMap<u64, Adapter>,
+    inactive: Vec<String>,
+    filters: usize,
+}
+
+// Each bit records a configured /0 route, never proof of Internet access.
+#[derive(Default)]
+struct Routes(BTreeMap<u64, u8>);
+
+impl Routes {
+    fn add(&mut self, id: u64, family: u16, prefix: u8, lifetime: u32, loopback: bool) {
+        if prefix != 0 || lifetime == 0 || loopback {
+            return;
+        }
+        let bit = match family {
+            AF_INET => 1,
+            AF_INET6 => 2,
+            _ => return,
+        };
+        *self.0.entry(id).or_default() |= bit;
+    }
+
+    fn read() -> Result<Self, u32> {
+        let mut table = ptr::null_mut();
+        let mut routes = Self::default();
+        // SAFETY: IP Helper owns NumEntries contiguous rows until FreeMibTable.
+        // Only copy scalar fields. si_family is common to both address variants.
+        unsafe {
+            let status = GetIpForwardTable2(AF_UNSPEC, &mut table);
+            if status != ERROR_SUCCESS {
+                return Err(status);
+            }
+            let rows = std::slice::from_raw_parts(
+                ptr::addr_of!((*table).Table).cast::<MIB_IPFORWARD_ROW2>(),
+                (*table).NumEntries as usize,
+            );
+            for row in rows {
+                routes.add(
+                    row.InterfaceLuid.Value,
+                    row.DestinationPrefix.Prefix.si_family,
+                    row.DestinationPrefix.PrefixLength,
+                    row.ValidLifetime,
+                    row.Loopback != 0,
+                );
+            }
+            FreeMibTable(table.cast());
+        }
+        Ok(routes)
+    }
+}
+
+fn route_summary(routes: Option<&Routes>, id: u64) -> &'static str {
+    match routes.map(|r| r.0.get(&id).copied().unwrap_or(0)) {
+        None => "consulta indisponível",
+        Some(0) => "nenhuma observada nesta interface",
+        Some(1) => "IPv4",
+        Some(2) => "IPv6",
+        Some(_) => "IPv4 e IPv6",
+    }
+}
+
+fn inactive_reason(admin: i32, media: i32) -> &'static str {
+    if admin == NET_IF_ADMIN_STATUS_DOWN {
+        "desativado administrativamente"
+    } else if media == MediaConnectStateDisconnected {
+        "sem conexão com a rede local"
+    } else {
+        "sem estado operacional ativo"
+    }
+}
+
+fn adapters() -> Result<Snapshot, u32> {
     let mut table = ptr::null_mut();
     // SAFETY: GetIfTable2 supplies NumEntries contiguous rows on success.
     // All retained values are owned before the single FreeMibTable call.
@@ -34,9 +124,14 @@ fn adapters() -> Result<BTreeMap<u64, Adapter>, u32> {
             ptr::addr_of!((*table).Table).cast::<MIB_IF_ROW2>(),
             (*table).NumEntries as usize,
         );
-        let mut result = BTreeMap::new();
+        let mut result = Snapshot::default();
         for row in rows {
-            if row.OperStatus != IfOperStatusUp || row.Type == IF_TYPE_SOFTWARE_LOOPBACK {
+            if row.Type == IF_TYPE_SOFTWARE_LOOPBACK {
+                continue;
+            }
+            // Bit 1: filter layer, which repeats the traffic of the adapter below it.
+            if row.InterfaceAndOperStatusFlags._bitfield & 2 != 0 {
+                result.filters += 1;
                 continue;
             }
             let kind = match row.Type {
@@ -50,12 +145,25 @@ fn adapters() -> Result<BTreeMap<u64, Adapter>, u32> {
                 .position(|&n| n == 0)
                 .unwrap_or(row.Alias.len());
             let alias = String::from_utf16_lossy(&row.Alias[..len]).replace(char::is_control, " ");
-            result.insert(
+            if row.OperStatus != IfOperStatusUp {
+                if matches!(row.Type, IF_TYPE_IEEE80211 | IF_TYPE_ETHERNET_CSMACD) {
+                    result.inactive.push(format!(
+                        "{alias} ({kind})   •   {}",
+                        inactive_reason(row.AdminStatus, row.MediaConnectState)
+                    ));
+                }
+                continue;
+            }
+            result.active.insert(
                 row.InterfaceLuid.Value,
                 Adapter {
                     name: format!("{alias} ({kind})"),
                     received: row.InOctets,
                     sent: row.OutOctets,
+                    link: [row.ReceiveLinkSpeed, row.TransmitLinkSpeed],
+                    faults: [row.InErrors, row.OutErrors, row.InDiscards, row.OutDiscards],
+                    // Bit 0: hardware interface. Bit 1: filter interface.
+                    hardware: row.InterfaceAndOperStatusFlags._bitfield & 3 == 1 && kind != "Outro",
                 },
             );
         }
@@ -141,20 +249,75 @@ fn disconnect(
     });
 }
 
+fn link_speed(bits: u64) -> String {
+    match bits {
+        0 | u64::MAX => "indisponível".into(),
+        1..=999_999 => format!("{bits} bit/s"),
+        _ => format!("{:.1} Mbit/s", bits as f64 / 1_000_000.0),
+    }
+}
+
+fn fault_delta(start: [u64; 4], end: [u64; 4]) -> String {
+    let [rx, tx, dropped_rx, dropped_tx] = std::array::from_fn(|i| {
+        end[i]
+            .checked_sub(start[i])
+            .map_or_else(|| "-".into(), |n| n.to_string())
+    });
+    let notice = match (
+        end[0] > start[0] || end[1] > start[1],
+        end[2] > start[2] || end[3] > start[3],
+    ) {
+        (true, true) => "ATENÇÃO · Aumento de erros e descartes locais. ",
+        (true, false) => "ATENÇÃO · Aumento de erros locais. ",
+        (false, true) => "ATENÇÃO · Aumento de descartes locais. ",
+        (false, false) => "",
+    };
+    format!("{notice}Erros RX/TX {rx}/{tx}   Descartes RX/TX {dropped_rx}/{dropped_tx}")
+}
+
 fn traffic(out: &mut String) -> Result<(), u32> {
-    let start = adapters()?;
+    let start = adapters()?.active;
     let time = Instant::now();
     thread::sleep(Duration::from_millis(600));
-    let end = adapters()?;
+    let Snapshot {
+        active: end,
+        inactive,
+        filters,
+    } = adapters()?;
     let seconds = time.elapsed().as_secs_f64();
+    let routes = Routes::read();
+    out.push_str("Diagnóstico passivo. Rotas padrão (/0) são configurações locais. Acesso à Internet e DNS não testados.\n");
+    if let Err(code) = &routes {
+        let _ = writeln!(out, "Tabela de rotas indisponível (Windows {code}).");
+    }
     if end.is_empty() {
         out.push_str("Nenhum adaptador ativo.\n");
     }
     let mut history = HISTORY.lock().unwrap_or_else(|e| e.into_inner());
     disconnect(&mut history, &start, &end, out);
     out.push_str("Gráficos por consulta, até 32 amostras. Escalas independentes por direção.\n");
+    if !end.is_empty() {
+        let _ = writeln!(out, "{} adaptador(es) · RX/TX = recepção/envio. Erros e descartes locais em {seconds:.2} s (- indica reinício do contador).", end.len());
+    }
+    let mut end: Vec<_> = end.into_iter().collect();
+    // Physical adapters first, then the ones that carry a default route.
+    end.sort_by_key(|(id, a)| {
+        let route = route_summary(routes.as_ref().ok(), *id);
+        (!a.hardware, !route.starts_with("IPv"))
+    });
     for (id, adapter) in end {
         let _ = writeln!(out, "{}", adapter.name);
+        let _ = writeln!(
+            out,
+            "    Rota padrão   {}",
+            route_summary(routes.as_ref().ok(), id)
+        );
+        let _ = writeln!(
+            out,
+            "    Link RX/TX   {} / {}",
+            link_speed(adapter.link[0]),
+            link_speed(adapter.link[1])
+        );
         if let Some(prev) = start.get(&id) {
             if history.len() < 128 || history.contains_key(&id) {
                 let h = history.entry(id).or_default();
@@ -178,6 +341,7 @@ fn traffic(out: &mut String) -> Result<(), u32> {
                     h.chart(1)
                 );
             }
+            let _ = writeln!(out, "    {}", fault_delta(prev.faults, adapter.faults));
             let _ = writeln!(
                 out,
                 "    Recepção {}   ·   Envio {}",
@@ -190,6 +354,25 @@ fn traffic(out: &mut String) -> Result<(), u32> {
             "    Contadores do Windows   ·   {:.1} MiB recebidos   ·   {:.1} MiB enviados",
             adapter.received as f64 / 1048576.0,
             adapter.sent as f64 / 1048576.0
+        );
+    }
+    if !inactive.is_empty() {
+        let _ = writeln!(
+            out,
+            "Wi-Fi e Ethernet sem atividade operacional: {}",
+            inactive.len()
+        );
+        for line in inactive.iter().take(32) {
+            let _ = writeln!(out, "    {line}");
+        }
+        if inactive.len() > 32 {
+            out.push_str("    Exibindo os primeiros 32.\n");
+        }
+    }
+    if filters > 0 {
+        let _ = writeln!(
+            out,
+            "Camadas internas do Windows omitidas, com tráfego repetido: {filters}"
         );
     }
     Ok(())
@@ -332,7 +515,60 @@ impl Table {
     }
 }
 
+type Links<T> = Vec<(u32, T)>;
+/// Established TCP connections with their owner, for the elevated traffic sample.
+pub fn established() -> (Links<MIB_TCPROW_LH>, Links<MIB_TCP6ROW>) {
+    const ESTABLISHED: u32 = 5;
+    macro_rules! read {
+        ($table:expr, $ty:ty) => {{
+            let buf = $table.read().unwrap_or_default();
+            let count = buf.first().copied().unwrap_or(0) as usize;
+            let room = buf.len().saturating_sub(1) * 4 / size_of::<$ty>();
+            // SAFETY: DWORD-aligned plain rows after the count, bounded by the allocation.
+            unsafe {
+                std::slice::from_raw_parts(
+                    buf[buf.len().min(1)..].as_ptr().cast::<$ty>(),
+                    count.min(room),
+                )
+            }
+            .to_vec()
+        }};
+    }
+    let v4 = read!(Table::Tcp4, MIB_TCPROW_OWNER_PID)
+        .into_iter()
+        .filter(|r| r.dwState == ESTABLISHED)
+        .map(|r| {
+            let row = MIB_TCPROW_LH {
+                Anonymous: MIB_TCPROW_LH_0 { dwState: r.dwState },
+                dwLocalAddr: r.dwLocalAddr,
+                dwLocalPort: r.dwLocalPort,
+                dwRemoteAddr: r.dwRemoteAddr,
+                dwRemotePort: r.dwRemotePort,
+            };
+            (r.dwOwningPid, row)
+        })
+        .collect();
+    let v6 = read!(Table::Tcp6, MIB_TCP6ROW_OWNER_PID)
+        .into_iter()
+        .filter(|r| r.dwState == ESTABLISHED)
+        .map(|r| {
+            // SAFETY: plain-data record. Addresses are copied in network order.
+            let mut row: MIB_TCP6ROW = unsafe { std::mem::zeroed() };
+            row.State = r.dwState as i32;
+            row.LocalAddr.u.Byte = r.ucLocalAddr;
+            row.dwLocalScopeId = r.dwLocalScopeId;
+            row.dwLocalPort = r.dwLocalPort;
+            row.RemoteAddr.u.Byte = r.ucRemoteAddr;
+            row.dwRemoteScopeId = r.dwRemoteScopeId;
+            row.dwRemotePort = r.dwRemotePort;
+            (r.dwOwningPid, row)
+        })
+        .collect();
+    (v4, v6)
+}
+
 pub fn report() -> String {
+    crate::nettest::tick();
     let mut out = String::from("Rede   ·   Amostra local por adaptador ativo\n\n");
     if let Err(code) = traffic(&mut out) {
         let _ = writeln!(out, "Adaptadores indisponíveis (Windows {code})");
@@ -357,6 +593,86 @@ pub fn report() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn routes_by_interface_and_family() {
+        let mut r = Routes::default();
+        r.add(1, AF_INET, 0, 10, false);
+        r.add(1, AF_INET, 0, 10, false);
+        r.add(2, AF_INET6, 0, u32::MAX, false);
+        assert_eq!(route_summary(Some(&r), 1), "IPv4");
+        assert_eq!(route_summary(Some(&r), 2), "IPv6");
+        r.add(1, AF_INET6, 0, 2, false);
+        assert_eq!(route_summary(Some(&r), 1), "IPv4 e IPv6");
+    }
+    #[test]
+    fn missing_route_differs_from_failed_query() {
+        let mut r = Routes::default();
+        r.add(3, AF_INET, 1, 1, false);
+        r.add(3, AF_INET6, 0, 0, false);
+        r.add(3, AF_INET, 0, 123, true);
+        r.add(3, AF_UNSPEC, 0, 123, false);
+        assert!(r.0.is_empty());
+        assert!(route_summary(Some(&r), 3).starts_with("nenhuma"));
+        assert!(route_summary(None, 3).contains("indisponível"));
+    }
+    #[test]
+    fn inactive_adapter_reasons() {
+        assert!(
+            inactive_reason(NET_IF_ADMIN_STATUS_DOWN, MediaConnectStateDisconnected)
+                .starts_with("desativado")
+        );
+        assert!(inactive_reason(1, MediaConnectStateDisconnected).starts_with("sem conexão"));
+        assert!(inactive_reason(1, 0).contains("operacional"));
+    }
+    #[test]
+    fn windows_passive_routes_and_interfaces() {
+        let sample = adapters().expect("GetIfTable2");
+        let routes = Routes::read().expect("GetIpForwardTable2");
+        assert!(routes.0.values().all(|bits| (1..=3).contains(bits)));
+        let routed = sample
+            .active
+            .keys()
+            .filter(|id| routes.0.contains_key(*id))
+            .count();
+        println!(
+            "active={} inactive_wifi_ethernet={} active_with_default_route={routed}",
+            sample.active.len(),
+            sample.inactive.len()
+        );
+    }
+    #[test]
+    fn faults_keep_zero_distinct_from_counter_reset() {
+        assert_eq!(
+            fault_delta([5, 4, 2, 6], [5, 1, 4, 9]),
+            "ATENÇÃO · Aumento de descartes locais. Erros RX/TX 0/-   Descartes RX/TX 2/3"
+        );
+    }
+    #[test]
+    fn local_fault_notice_requires_positive_change() {
+        assert!(!fault_delta([8; 4], [8; 4]).contains("ATENÇÃO"));
+        assert!(!fault_delta([8; 4], [0; 4]).contains("ATENÇÃO"));
+        assert!(fault_delta([0; 4], [0, 1, 0, 0]).contains("erros locais"));
+        assert!(fault_delta([0; 4], [1, 0, 1, 0]).contains("erros e descartes locais"));
+    }
+    #[test]
+    fn history_starts_fresh_after_one_direction_resets() {
+        let mut h = History::default();
+        assert!(!h.record([1, 2], [21, 12], 0.5));
+        assert_eq!(h.samples[0], [40., 20.]);
+        assert!(h.record([21, 12], [31, 0], 1.0));
+        assert!(h.samples.is_empty());
+        assert_eq!(h.base, [31, 0]);
+        assert!(!h.record([35, 1], [35, 11], 2.0));
+        assert_eq!(h.samples[0], [0., 5.]);
+        assert_eq!(h.base, [31, 0]);
+        assert_eq!(h.last, [35, 11]);
+    }
+    #[test]
+    fn link_capacity_excludes_unknown() {
+        assert_eq!(link_speed(0), "indisponível");
+        assert_eq!(link_speed(u64::MAX), "indisponível");
+        assert_eq!(link_speed(2_500_000_000), "2500.0 Mbit/s");
+    }
     #[test]
     fn bounds_history_and_restarts_on_decrease() {
         let mut h = History::default();

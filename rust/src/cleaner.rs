@@ -7,21 +7,29 @@ use std::{
     time::SystemTime,
 };
 
+#[path = "clean.rs"]
+pub mod clean;
+
 #[derive(Clone, Copy, PartialEq)]
 enum Policy {
     Browser,
     Shader,
     Package,
+    Editor,
     Log,
     Temp,
+    Dump,
+    /// System folders that only hold disposable data. Elevated helper only.
+    System,
 }
 
 impl Policy {
     fn days(self) -> u64 {
         match self {
+            Self::System => 1,
             Self::Browser => 2,
             Self::Shader => 7,
-            Self::Package | Self::Log | Self::Temp => 30,
+            Self::Editor | Self::Package | Self::Log | Self::Temp | Self::Dump => 30,
         }
     }
 
@@ -38,19 +46,28 @@ impl Policy {
                     })
             }
             Self::Shader => {
-                let (key, ext) = name.split_once('.').unwrap_or((name, ""));
-                key.len() >= 8
-                    && hex(key)
-                    && matches!(
-                        ext,
-                        "" | "bin" | "cache" | "toc" | "nvcache" | "nvph" | "nvs" | "nvshader"
-                    )
+                // Same layouts as Cleaner.cs: a long hash, optional hash parts, known extension.
+                let vendor = [".nvcache", ".nvph", ".nvs", ".nvshader"]
+                    .iter()
+                    .find_map(|ext| name.strip_suffix(ext));
+                if let Some(key) = vendor {
+                    return key.len() >= 8 && hex(key);
+                }
+                let stem = [".bin", ".cache", ".toc"]
+                    .iter()
+                    .find_map(|ext| name.strip_suffix(ext))
+                    .unwrap_or(name);
+                let mut parts = stem.split(['.', '_', '-']);
+                parts.next().is_some_and(|key| key.len() >= 8 && hex(key)) && parts.all(hex)
             }
             // Count package cache occupancy only. Nothing here authorizes deletion.
+            Self::Editor => matches!(name.len(), 32 | 40 | 64) && hex(name),
             Self::Package => true,
+            Self::System => name != "desktop.ini",
             Self::Log => name
                 .strip_suffix(".log")
                 .is_some_and(|n| !n.is_empty() && !protected(n)),
+            Self::Dump => name.strip_suffix(".dmp").is_some_and(|n| !n.is_empty()),
             Self::Temp => name.strip_suffix(".tmp").is_some_and(|stem| {
                 let (key, min) = stem
                     .strip_prefix("tmp")
@@ -62,7 +79,7 @@ impl Policy {
     }
 }
 
-fn protected(name: &str) -> bool {
+pub(crate) fn protected(name: &str) -> bool {
     name.starts_with('.')
         || [
             "cookie",
@@ -95,7 +112,7 @@ fn protected(name: &str) -> bool {
 }
 
 // Exclude hidden, system, reparse, offline and recall-on-access entries.
-fn blocked(attrs: u32) -> bool {
+pub(crate) fn blocked(attrs: u32) -> bool {
     attrs & (0x2 | 0x4 | 0x400 | 0x1000 | 0x40000 | 0x400000) != 0
 }
 
@@ -246,6 +263,20 @@ impl Preview {
     }
 }
 
+pub(crate) const LOCAL_PACKAGES: &[(&str, &str)] = &[
+    ("pip", "pip/Cache"),
+    ("uv", "uv/cache"),
+    ("npm", "npm-cache/_cacache"),
+    ("pnpm", "pnpm/store"),
+    ("Yarn", "Yarn/Cache"),
+    ("Electron", "electron/Cache"),
+    ("Electron Builder", "electron-builder/Cache"),
+    ("NuGet", "NuGet/v3-cache"),
+    ("node-gyp", "node-gyp/Cache"),
+    ("Cypress", "Cypress/Cache"),
+    ("Go", "go-build"),
+];
+
 pub fn report() -> String {
     preview_windows(env::var_os("SystemRoot"))
 }
@@ -317,19 +348,10 @@ fn preview_windows(windows: Option<std::ffi::OsString>) -> String {
         for rel in ["NVIDIA/DXCache", "NVIDIA/GLCache", "D3DSCache"] {
             p.scan("Shaders", local.join(rel), Policy::Shader);
         }
-        for (app, rel) in [
-            ("pip", "pip/Cache"),
-            ("uv", "uv/cache"),
-            ("npm", "npm-cache/_cacache"),
-            ("pnpm", "pnpm/store"),
-            ("Yarn", "Yarn/Cache"),
-            ("Electron", "electron/Cache"),
-            ("Electron Builder", "electron-builder/Cache"),
-            ("NuGet", "NuGet/v3-cache"),
-            ("node-gyp", "node-gyp/Cache"),
-            ("Cypress", "Cypress/Cache"),
-            ("Go", "go-build"),
-        ] {
+        for rel in ["AMD/DxCache", "AMD/GLCache"] {
+            p.scan("Shaders AMD", local.join(rel), Policy::Shader);
+        }
+        for &(app, rel) in LOCAL_PACKAGES {
             p.scan(app, local.join(rel), Policy::Package);
         }
     } else {
@@ -358,6 +380,13 @@ fn preview_windows(windows: Option<std::ffi::OsString>) -> String {
             "slobs-client",
         ] {
             p.chromium(app, &roam.join(app));
+        }
+        p.chromium("Teams clássico", &roam.join("Microsoft/Teams"));
+        for (name, root) in [
+            ("VS Code CachedData", "Code"),
+            ("Cursor CachedData", "Cursor"),
+        ] {
+            p.scan(name, roam.join(root).join("CachedData"), Policy::Editor);
         }
         let opera = roam.join("Opera Software/Opera GX Stable");
         p.chromium("Opera GX roaming", &opera);
@@ -445,14 +474,14 @@ mod tests {
     }
 }
 
-fn normalized(path: &Path) -> String {
+pub(crate) fn normalized(path: &Path) -> String {
     path.to_string_lossy()
         .to_lowercase()
         .replace('/', "\\")
         .trim_end_matches('\\')
         .to_owned()
 }
-fn excluded(rules: &[String], path: &Path) -> bool {
+pub(crate) fn excluded(rules: &[String], path: &Path) -> bool {
     if rules.is_empty() {
         return false;
     }
@@ -494,7 +523,7 @@ fn read_config(name: &str) -> Result<String, ()> {
     }
     Ok(text)
 }
-fn rules() -> Result<Vec<String>, ()> {
+pub(crate) fn rules() -> Result<Vec<String>, ()> {
     let text = read_config("exclusions.txt")?;
     let mut rules = Vec::new();
     for line in text
@@ -709,7 +738,12 @@ fn excluded_root_absent() {
 }
 
 // Custom rules are metadata-only. They never feed the quarantine candidate list.
-fn custom_root() -> Option<PathBuf> {
+pub(crate) fn custom_root() -> Option<PathBuf> {
+    known(28, "LOCALAPPDATA")
+}
+/// Per-user folder reported by the shell (28 local, 26 roaming), only when it is a
+/// plain folder on a fixed drive and matches the inherited environment.
+pub(crate) fn known(folder: i32, variable: &str) -> Option<PathBuf> {
     use std::os::windows::ffi::OsStringExt;
     #[link(name = "shell32")]
     extern "system" {
@@ -726,8 +760,8 @@ fn custom_root() -> Option<PathBuf> {
         fn GetDriveTypeW(root: *const u16) -> u32;
     }
     let mut buf = [0u16; 260];
-    // CSIDL_LOCAL_APPDATA without CSIDL_FLAG_CREATE.
-    if unsafe { SHGetFolderPathW(0, 28, 0, 0, buf.as_mut_ptr()) } != 0 {
+    // No CSIDL_FLAG_CREATE.
+    if unsafe { SHGetFolderPathW(0, folder, 0, 0, buf.as_mut_ptr()) } != 0 {
         return None;
     }
     let n = buf.iter().position(|&v| v == 0)?;
@@ -739,7 +773,7 @@ fn custom_root() -> Option<PathBuf> {
         return None;
     }
     let local = PathBuf::from(std::ffi::OsString::from_wide(&buf[..n]));
-    (local.as_os_str() == env::var_os("LOCALAPPDATA")? && safe_root(&local).ok()?).then_some(local)
+    (local.as_os_str() == env::var_os(variable)? && safe_root(&local).ok()?).then_some(local)
 }
 
 fn custom_rules(text: &str) -> Result<Vec<PathBuf>, usize> {
@@ -1010,6 +1044,13 @@ fn preview_disposable_profile() {
             "Opera Software/Opera GX Stable/Cache/Cache_Data/f_abcdef",
             "Opera Software/Opera GX Stable/Cache/Cache_Data/Cookies",
             "Opera Software/Opera GX Stable/Cache/Cache_Data/f_111111",
+            "AMD/DxCache/abcdef01.bin",
+            "AMD/GLCache/12345678.cache",
+            "Roaming/Microsoft/Teams/Cache/Cache_Data/f_123456",
+            "Roaming/Code/CachedData/abc/0123456789abcdef0123456789abcdef",
+            "Roaming/Cursor/CachedData/0123456789abcdef0123456789abcdef",
+            "Roaming/Code/CachedData/credentials/0123456789abcdef0123456789abcdef",
+            "Roaming/Microsoft/Teams/Cache/Cookies",
         ] {
             let p = base.join(rel);
             fs::create_dir_all(p.parent().unwrap()).unwrap();
@@ -1043,11 +1084,24 @@ fn preview_disposable_profile() {
             "Epic Games logs",
             "Opera GX",
             "f_112233",
+            "Shaders AMD",
+            "Teams clássico",
+            "VS Code CachedData",
+            "Cursor CachedData",
         ] {
             assert!(report.contains(label), "{label} {report}");
         }
         for label in ["f_abcdef", "Cookies", "f_111111"] {
             assert!(!report.contains(label));
+        }
+        for (label, count) in [
+            ("VS Code CachedData", 1),
+            ("Cursor CachedData", 1),
+            ("Teams clássico", 1),
+            ("Shaders AMD", 2),
+        ] {
+            let line = report.lines().find(|line| line.starts_with(label)).unwrap();
+            assert!(line.contains(&format!("{count} arquivos")), "{line}");
         }
         assert_eq!(candidates(), vec![originals[4].clone()]);
         for path in originals {
@@ -1078,4 +1132,42 @@ fn preview_disposable_profile() {
         "{}",
         String::from_utf8_lossy(&child.stderr)
     );
+}
+
+#[test]
+fn editor_metadata_rejects_projects() {
+    for name in [
+        "settings.json",
+        "globalStorage",
+        "Cookies",
+        "secret",
+        "12345678",
+        "README.md",
+        "0123456789abcdef0123456789abcdef.js",
+    ] {
+        assert!(!Policy::Editor.matches(name));
+    }
+    assert!(Policy::Editor.matches(&"a".repeat(40)));
+}
+
+#[test]
+fn shader_names_match_the_reference() {
+    for name in [
+        "0123456789ab",
+        "01234567.bin",
+        "01234567_ab.cd-ef.toc",
+        "01234567.nvph",
+    ] {
+        assert!(Policy::Shader.matches(name), "{name}");
+    }
+    for name in [
+        "0123456.bin",
+        "01234567_.bin",
+        "01234567_xy.bin",
+        "01234567_ab.nvph",
+        "01234567.exe",
+        "shader.bin",
+    ] {
+        assert!(!Policy::Shader.matches(name), "{name}");
+    }
 }

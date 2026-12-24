@@ -3,28 +3,44 @@ mod apps;
 mod audit;
 mod autoruns;
 mod bench;
+mod broker;
 mod chart;
 mod cleaner;
+mod cleanui;
 mod diagnostics;
 mod diskbench;
 mod duplicates;
 mod export;
+mod gpu;
 mod hardware;
+mod hint;
+mod i18n;
 mod locks;
 mod maintenance;
 mod navigation;
+mod nettest;
 mod network;
+mod ntfs;
 mod nvme;
+mod power;
+mod prefs;
 mod process;
 mod sensors;
+mod service;
 mod signature;
+mod smart;
 mod software;
+mod space;
+mod startreg;
 mod startup;
 mod storage;
+mod strip;
+mod thermal;
 mod transfer;
 mod tray;
 mod treemap;
 mod vault;
+mod widget;
 use std::{path::PathBuf, ptr::null_mut as nil, sync::Mutex};
 use vault::login;
 use windows_sys::Win32::{
@@ -33,7 +49,7 @@ use windows_sys::Win32::{
     System::LibraryLoader::GetModuleHandleW,
     UI::{Controls::*, WindowsAndMessaging::*},
 };
-const MENU: [&str; 41] = [
+const MENU: [&str; 74] = [
     "Visão geral",
     "Explorar pasta",
     "Registrar snapshot",
@@ -75,16 +91,64 @@ const MENU: [&str; 41] = [
     "Comparar discos",
     "Revisar aplicativo",
     "Solicitar saída",
+    "Conferir integridade",
+    "Prévia de migração",
+    "Limpeza",
+    "Limpar componentes",
+    "Limpeza de Disco",
+    "Otimizar unidade C",
+    "Limpar cache DNS",
+    "Limpar selecionados",
+    "Detalhar espaço",
+    "Abrir no Explorer",
+    "Ler índice NTFS",
+    "Reiniciar app",
+    "Prioridade baixa",
+    "Prioridade normal",
+    "Prioridade alta",
+    "Assinaturas",
+    "Criar ponto",
+    "Restaurar sistema",
+    "Proteção do sistema",
+    "Planos de energia",
+    "Aplicar plano",
+    "Testar conexão",
+    "Tráfego por app",
+    "Histórico de rede",
+    "Medir GPU",
+    "Limites térmicos",
+    "Widget",
+    "SMART completo",
+    "Preferências",
+    "Idioma",
+    "Ocultar módulo",
+    "Mostrar todos",
+    "Texto maior",
 ];
-const ORDER: [usize; 22] = [
-    0, 16, 9, 8, 11, 4, 5, 17, 10, 1, 19, 21, 6, 7, 2, 3, 18, 20, 13, 14, 15, 12,
+/// Panel of the local interface choices.
+const PREFS: usize = 69;
+const ORDER: [usize; 24] = [
+    0, 16, 9, 8, 11, 4, 5, 17, 10, 43, 1, 19, 21, 6, 7, 2, 3, 18, 20, 13, 14, 15, 12, PREFS,
 ];
 static RESULT: Mutex<Option<String>> = Mutex::new(None);
+/// Real Windows folder. Never taken from the environment, which the user can change.
+fn windows_dir() -> PathBuf {
+    let mut buf = [0u16; 261];
+    // SAFETY: writable buffer with its exact length.
+    let n = unsafe {
+        windows_sys::Win32::System::SystemInformation::GetSystemWindowsDirectoryW(
+            buf.as_mut_ptr(),
+            260,
+        )
+    } as usize;
+    PathBuf::from(String::from_utf16_lossy(&buf[..n.min(260)]))
+}
 fn w(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
 }
 fn run(id: usize, path: PathBuf) -> String {
     match id {
+        43 => cleaner::clean::analyze(),
         36 => software::report(),
         37 => cleaner::custom(),
         39 | 40 => {
@@ -103,7 +167,12 @@ fn run(id: usize, path: PathBuf) -> String {
         },
         3 => cleaner::report(),
         4 => process::report(),
-        5 => format!("{}{}", login::inventory(), startup::report()),
+        5 => format!(
+            "{}{}{}",
+            login::inventory(),
+            startreg::inventory(),
+            startup::report()
+        ),
         34 | 35 => login::operation(&path.to_string_lossy(), id == 35),
         6 => treemap::show(&path),
         7 => duplicates::report(&path),
@@ -124,6 +193,10 @@ fn run(id: usize, path: PathBuf) -> String {
         25 => vault::deletion(&path, false),
         26 => vault::deletion(&path, true),
         27 => audit::report(),
+        60 => power::report(),
+        64 => nettest::history(),
+        66 => thermal::report(),
+        PREFS => strip::preferences(),
         32 | 33 => {
             let target = if let Ok(pid) = path.to_string_lossy().parse::<u32>() {
                 match process::image(pid) {
@@ -145,7 +218,7 @@ fn run(id: usize, path: PathBuf) -> String {
 unsafe fn set(h: HWND, id: i32, s: &str) {
     SetWindowTextW(
         GetDlgItem(h, id),
-        w(&s.replace("\r\n", "\n").replace('\n', "\r\n")).as_ptr(),
+        w(&i18n::tr(s).replace("\r\n", "\n").replace('\n', "\r\n")).as_ptr(),
     );
 }
 
@@ -207,9 +280,191 @@ fn matches_owner_and_unicode() {
     assert!(!filtered(&report, "exe").contains("1234"));
     assert_eq!(filtered(&report, ""), report);
 }
+fn protected(id: usize) -> bool {
+    matches!(
+        id,
+        14 | 15 | 18 | 23 | 24 | 26 | 30 | 31 | 35 | 40 | 44..=48 | 52..=55 | 57..=59 | 61
+    )
+}
+
+fn wait_before_close(state: isize) -> bool {
+    if state >= 0 {
+        return false;
+    }
+    let id = state.unsigned_abs() - 1;
+    protected(id) || matches!(id, 2 | 12 | 28 | 29 | 38 | 65)
+}
+
+#[test]
+fn close_guard_releases_after_result() {
+    for id in 0..MENU.len() {
+        let state = (id + 1) as isize;
+        assert!(!wait_before_close(state));
+        assert_eq!(
+            wait_before_close(-state),
+            protected(id) || matches!(id, 2 | 12 | 28 | 29 | 38 | 65)
+        );
+    }
+    assert!(wait_before_close(-19));
+    assert!(!wait_before_close(0));
+}
+
+fn copy_prompt(source: &std::path::Path, target: &std::path::Path) -> String {
+    format!("Origem: {}\n\nDestino: {}\n\nCriar uma cópia com as permissões da pasta de destino? O original permanece intacto. Arquivos existentes não serão substituídos.", source.display(), target.display())
+}
+
+#[test]
+fn verify_protected_actions() {
+    let names: Vec<_> = MENU
+        .iter()
+        .enumerate()
+        .filter(|(id, _)| protected(*id))
+        .map(|(_, name)| *name)
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "Isolar cache",
+            "Restaurar cache",
+            "Cópia verificada",
+            "Isolar lote",
+            "Desfazer lote",
+            "Excluir item",
+            "Reparar SFC",
+            "Reparar DISM",
+            "Aplicar alteração",
+            "Solicitar saída",
+            "Limpar componentes",
+            "Limpeza de Disco",
+            "Otimizar unidade C",
+            "Limpar cache DNS",
+            "Limpar selecionados",
+            "Reiniciar app",
+            "Prioridade baixa",
+            "Prioridade normal",
+            "Prioridade alta",
+            "Criar ponto",
+            "Restaurar sistema",
+            "Proteção do sistema",
+            "Aplicar plano"
+        ]
+    );
+    assert!(!protected(28) && !protected(29));
+}
+
+#[test]
+fn copy_preview_includes_both_locations() {
+    let a = PathBuf::from(r"C:\dados teste\a.bin");
+    let b = PathBuf::from(r"D:\pasta\b.bin");
+    let msg = copy_prompt(&a, &b);
+    assert!(msg.contains(a.to_str().unwrap()) && msg.contains(b.to_str().unwrap()));
+}
+
+const PREVIEW_INVALID: &str =
+    "Prévia cancelada ou desatualizada. Execute a prévia novamente para recalcular.";
+
+fn invalidation(state: isize) -> Option<&'static str> {
+    match state.unsigned_abs() {
+        43 => Some(PREVIEW_INVALID),
+        42 => Some("Verificação cancelada ou desatualizada. Verifique novamente as duas pastas."),
+        22 => Some("Comparação cancelada ou desatualizada. Compare novamente as duas pastas."),
+        _ => None,
+    }
+}
+
+fn discard_preview(state: isize, cancelled: bool) -> Option<&'static str> {
+    if state < 0 && cancelled {
+        invalidation(state)
+    } else {
+        None
+    }
+}
+
+#[test]
+fn late_preview_cancel() {
+    for state in [22, 42, 43] {
+        assert_eq!(invalidation(state), invalidation(-state));
+        assert!(discard_preview(-state, true)
+            .unwrap()
+            .contains("desatualizada"));
+        assert!(discard_preview(-state, false).is_none());
+        assert!(discard_preview(state, true).is_none());
+    }
+    for state in [0, 3, 13, 19, 39] {
+        assert!(invalidation(state).is_none());
+        assert!(discard_preview(-state, true).is_none());
+    }
+}
+
+/// Operations that show the Cancelar button.
+fn cancellable(id: usize) -> bool {
+    matches!(
+        id,
+        1 | 2 | 12 | 19 | 21 | 38 | 41..=43 | 48 | 49 | 51 | 56 | 62 | 63 | 65 | 68
+    )
+}
+
+/// Screen asked for while another one was loading, stored as id + 1.
+static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// Quick readings that may be left behind without losing a result. The map keeps its own window.
+fn quick(id: usize) -> bool {
+    matches!(id, 0 | 4..=6 | 8..=11 | 16 | 17 | 43 | PREFS)
+}
+/// Only screens that read, show no dialog and change nothing may open later by themselves.
+fn queueable(running: usize, asked: usize) -> bool {
+    quick(running)
+        && (quick(asked) || matches!(asked, 1 | 3 | 7))
+        && (running != asked || asked == PREFS)
+}
+unsafe fn postpone(h: HWND, running: usize, asked: usize) {
+    if queueable(running, asked) {
+        NEXT.store(asked + 1, std::sync::atomic::Ordering::Relaxed);
+        set(
+            h,
+            19,
+            &format!(
+                "Carregando {}. Em seguida abre {}.",
+                MENU[running], MENU[asked]
+            ),
+        );
+    } else if running != asked {
+        set(h, 19, "Aguarde a conclusão da operação atual.");
+    }
+}
+#[test]
+fn only_harmless_screens_wait_in_line() {
+    assert!(queueable(8, 11) && queueable(17, 10) && queueable(PREFS, PREFS) && queueable(6, 11));
+    assert!(!queueable(8, 8));
+    for id in 0..MENU.len() {
+        if protected(id) || maintenance::handles(id) || matches!(id, 2 | 12 | 18 | 48) {
+            assert!(!queueable(0, id) && !queueable(id, 0), "{}", MENU[id]);
+        }
+    }
+}
+
 unsafe fn start(h: HWND, id: usize) {
-    if GetWindowLongPtrW(h, GWLP_USERDATA) < 0 {
+    let state = GetWindowLongPtrW(h, GWLP_USERDATA);
+    if state < 0 {
+        postpone(h, (-state) as usize - 1, id);
         return;
+    }
+    NEXT.store(0, std::sync::atomic::Ordering::Relaxed);
+    if protected(id) {
+        let lock = GetDlgItem(h, 21);
+        if lock.is_null() || SendMessageW(lock, BM_GETCHECK, 0, 0) != 0 {
+            set(
+                h,
+                19,
+                "Proteção ativa. Desmarque Bloquear alterações para esta operação.",
+            );
+            return;
+        }
+        // Consume the unlock before validation and before entering a modal message loop.
+        SendMessageW(lock, BM_SETCHECK, 1, 0);
+        if SendMessageW(lock, BM_GETCHECK, 0, 0) != 1 {
+            set(h, 19, "Falha ao reativar a proteção. Operação cancelada.");
+            return;
+        }
     }
     let same = GetWindowLongPtrW(h, GWLP_USERDATA) == id as isize + 1;
     if !same {
@@ -220,7 +475,7 @@ unsafe fn start(h: HWND, id: usize) {
     let n = GetWindowTextW(
         GetDlgItem(
             h,
-            if matches!(id, 32 | 33 | 39 | 40) {
+            if matches!(id, 32 | 33 | 39 | 40 | 52..=55) {
                 62
             } else if matches!(id, 34 | 35) {
                 66
@@ -236,7 +491,7 @@ unsafe fn start(h: HWND, id: usize) {
             .trim()
             .trim_matches('"'),
     );
-    if matches!(id, 1 | 2 | 6 | 7 | 13..=15) && !path.is_absolute() {
+    if matches!(id, 1 | 2 | 6 | 7 | 13..=15 | 49) && !path.is_absolute() {
         set(
             h,
             12,
@@ -251,34 +506,10 @@ unsafe fn start(h: HWND, id: usize) {
             SendMessageW(GetDlgItem(h, 50 + i), BM_SETCHECK, 0, 0);
         }
     }
-    if matches!(id, 1 | 2 | 19 | 21) {
+    if cancellable(id) {
         storage::CANCEL.store(false, std::sync::atomic::Ordering::Relaxed);
     }
 
-    if matches!(id, 14 | 15 | 18 | 23 | 24 | 26 | 30 | 31 | 35 | 40)
-        && SendMessageW(GetDlgItem(h, 21), BM_GETCHECK, 0, 0) == 1
-    {
-        set(
-            h,
-            19,
-            "Proteção ativa. Desmarque Bloquear alterações para esta operação.",
-        );
-        return;
-    }
-    if id == 18
-        && MessageBoxW(
-            h,
-            w(&format!(
-                "Copiar {}? O novo arquivo herdará as permissões da pasta de destino.",
-                path.display()
-            ))
-            .as_ptr(),
-            w("Cópia verificada").as_ptr(),
-            MB_YESNO | MB_DEFBUTTON2,
-        ) != IDYES
-    {
-        return;
-    }
     if id == 18 {
         if !path.is_absolute() || path.file_name().is_none() {
             set(h, 19, "Cole o caminho completo de um arquivo de origem.");
@@ -293,21 +524,77 @@ unsafe fn start(h: HWND, id: usize) {
             lpstrTitle: title.as_ptr(),
             lpstrFile: name.as_mut_ptr(),
             nMaxFile: 1024,
-            Flags: OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST | OFN_EXPLORER,
+            Flags: OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST | OFN_EXPLORER | OFN_NOTESTFILECREATE,
             ..std::mem::zeroed()
         };
         if GetSaveFileNameW(&mut dialog) == 0 {
             return;
         }
-        dest = Some(PathBuf::from(String::from_utf16_lossy(
-            &name[..name.iter().position(|&c| c == 0).unwrap_or(0)],
-        )));
-    }
-    if matches!(id, 28..=31) {
+        let Ok(selected) =
+            String::from_utf16(&name[..name.iter().position(|&c| c == 0).unwrap_or(0)])
+        else {
+            set(h, 19, "Destino inválido.");
+            return;
+        };
+        let target = PathBuf::from(selected);
         if MessageBoxW(
             h,
-            w(&maintenance::prompt(id)).as_ptr(),
-            w("Optimize • Manutenção do Windows").as_ptr(),
+            w(&i18n::tr(&copy_prompt(&path, &target))).as_ptr(),
+            w(&i18n::tr("Cópia verificada")).as_ptr(),
+            MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
+        ) != IDYES
+        {
+            return;
+        }
+        dest = Some(target);
+    }
+    let mut marks = 0u64;
+    let extra = strip::text(h);
+    if id == 48 {
+        let reopen = SendMessageW(GetDlgItem(h, cleanui::REOPEN), BM_GETCHECK, 0, 0) == 1;
+        marks = cleanui::mask(h);
+        let Some(msg) = cleaner::clean::confirmation(marks, reopen)
+            .filter(|_| GetWindowLongPtrW(h, GWLP_USERDATA) == 44)
+        else {
+            set(h, 19, "Analise novamente e marque pelo menos um grupo.");
+            return;
+        };
+        if MessageBoxW(
+            h,
+            w(&i18n::tr(&msg)).as_ptr(),
+            w(&i18n::tr("Optimize • Limpeza")).as_ptr(),
+            MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
+        ) != IDYES
+        {
+            return;
+        }
+        cleaner::clean::remember(marks);
+    }
+    if let Some(question) = strip::question(h, id, &path.to_string_lossy()) {
+        let Some(msg) = question else {
+            let why = strip::refusal(id, &path.to_string_lossy());
+            set(h, 19, why);
+            // Clearing the filter of a live panel leaves only a line break in the report.
+            if GetWindowTextLengthW(GetDlgItem(h, 12)) <= 2 {
+                set(h, 12, &format!("\n{why}"));
+            }
+            return;
+        };
+        if MessageBoxW(
+            h,
+            w(&i18n::tr(&msg)).as_ptr(),
+            w(&i18n::tr(&format!("Optimize • {}", MENU[id]))).as_ptr(),
+            MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING,
+        ) != IDYES
+        {
+            return;
+        }
+    }
+    if maintenance::handles(id) {
+        if MessageBoxW(
+            h,
+            w(&i18n::tr(&maintenance::prompt(id))).as_ptr(),
+            w(&i18n::tr("Optimize • Manutenção do Windows")).as_ptr(),
             MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
         ) != IDYES
         {
@@ -323,8 +610,8 @@ unsafe fn start(h: HWND, id: usize) {
         };
         if MessageBoxW(
             h,
-            w(&msg).as_ptr(),
-            w("Optimize • Solicitar saída").as_ptr(),
+            w(&i18n::tr(&msg)).as_ptr(),
+            w(&i18n::tr("Optimize • Solicitar saída")).as_ptr(),
             MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING,
         ) != IDYES
         {
@@ -335,13 +622,13 @@ unsafe fn start(h: HWND, id: usize) {
         let Some(msg) = login::confirm(&path.to_string_lossy())
             .filter(|_| GetWindowLongPtrW(h, GWLP_USERDATA) == 35)
         else {
-            set(h, 19, "Revise o atalho antes de confirmar.");
+            set(h, 19, "Revise a entrada antes de confirmar.");
             return;
         };
         if MessageBoxW(
             h,
-            w(&msg).as_ptr(),
-            w("Optimize • Inicialização").as_ptr(),
+            w(&i18n::tr(&msg)).as_ptr(),
+            w(&i18n::tr("Optimize • Inicialização")).as_ptr(),
             MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING,
         ) != IDYES
         {
@@ -360,8 +647,8 @@ unsafe fn start(h: HWND, id: usize) {
         let msg=format!("Apagar definitivamente a cópia isolada de {}?\n\nEsta ação não pode ser desfeita. O arquivo no caminho original será preservado.",path.display());
         if MessageBoxW(
             h,
-            w(&msg).as_ptr(),
-            w("Optimize • Exclusão definitiva").as_ptr(),
+            w(&i18n::tr(&msg)).as_ptr(),
+            w(&i18n::tr("Optimize • Exclusão definitiva")).as_ptr(),
             MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
         ) != IDYES
         {
@@ -397,7 +684,7 @@ unsafe fn start(h: HWND, id: usize) {
         let msg=format!("{} • {} arquivo(s)\n\n{}\n\nContinuar? A operação não libera espaço. Itens alterados ou em uso serão ignorados.",MENU[id],names.lines().count(),names);
         if MessageBoxW(
             h,
-            w(&msg).as_ptr(),
+            w(&i18n::tr(&msg)).as_ptr(),
             w("Optimize").as_ptr(),
             MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING,
         ) != IDYES
@@ -409,8 +696,8 @@ unsafe fn start(h: HWND, id: usize) {
         let question=format!("{}?\n\n{}\n\nA ação renomeia um arquivo no cache. O isolamento move o arquivo para a quarentena local. A restauração depende de o nome original continuar livre.",MENU[id],path.display());
         if MessageBoxW(
             h,
-            w(&question).as_ptr(),
-            w("Optimize • Confirmar alteração").as_ptr(),
+            w(&i18n::tr(&question)).as_ptr(),
+            w(&i18n::tr("Optimize • Confirmar alteração")).as_ptr(),
             MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
         ) != IDYES
         {
@@ -421,20 +708,18 @@ unsafe fn start(h: HWND, id: usize) {
         tray::stop(h);
     }
     set(h, 16, MENU[id]);
-    if matches!(id, 14 | 15 | 18 | 23 | 24 | 26 | 30 | 31 | 35 | 40) {
-        SendMessageW(GetDlgItem(h, 21), BM_SETCHECK, 1, 0);
-    }
 
     SetWindowLongPtrW(h, GWLP_USERDATA, -(id as isize + 1));
     layout(h);
-    for i in 101..=122 {
-        InvalidateRect(GetDlgItem(h, i), nil(), 0);
+    for i in ORDER {
+        InvalidateRect(GetDlgItem(h, 101 + i as i32), nil(), 0);
     }
     set(
         h,
         19,
         match id {
-            21=>"Cole o segundo caminho no campo abaixo da pasta principal.",22=>"Marque os números desejados, desbloqueie as alterações e escolha Isolar lote.",23..=24=>"Desfazer lote restaura o último lote desta sessão. Itens anteriores ficam em Quarentena.",19 => "Exemplo de busca por nome, MiB e idade    .zip min:100 dias:30",
+            43=>"Somente leitura. Mede o que pode ser removido, sem apagar nada.",48=>"Cancelar interrompe antes do próximo arquivo. O que já foi removido não volta.",
+            42=>"Somente leitura. Cache acima, pasta-base de destino abaixo.",21|41=>"Origem acima, destino abaixo. Integridade lê até 128 MiB por lado.",22=>"Marque os números desejados, desbloqueie as alterações e escolha Isolar lote.",23..=24=>"Desfazer lote restaura o último lote desta sessão. Itens anteriores ficam em Quarentena.",19 => "Exemplo de busca por nome, MiB e idade    .zip min:100 dias:30",
             20|25|26=>"Cole o caminho original. Revise um item antes de autorizar a exclusão.",
 13..=15 => "Informe o caminho original do arquivo. Verifique antes de isolar.",
             12|38 => "Para comparar, informe duas pastas locais. Teste temporário de 8 MiB por pasta.",
@@ -442,28 +727,51 @@ unsafe fn start(h: HWND, id: usize) {
             4=>"RAM>=512 GPU>=5 escrita>=1 ordem:ram  •  MiB, %, MiB/s  •  ? mostra ajuda",
 0 | 11 | 16 => "Ao vivo atualiza apenas esta tela. CSV e JSON exportam as linhas filtradas.",
             2 => "Repita na mesma pasta para comparar. Histórico salvo em LocalAppData.",
-            6 => "Feche a janela do mapa para voltar ao painel.",
+            49 => "Conta o espaço alocado e cada arquivo com vários nomes uma única vez.",
+            51 | 63 | 68 => "Confirme a permissão de administrador. O auxiliar só lê e encerra ao terminar.",
+            62 => "Servidor ou IP no campo ao lado dos botões, com porta opcional.",
+            60 | 61 => "O número do plano vai no campo ao lado dos botões.",
+            PREFS => "As escolhas ficam salvas neste computador.",
+            6 => "O mapa abre em outra janela. As demais telas continuam disponíveis.",
             _ => "CSV e JSON exportam as linhas do relatório.",
         },
     );
     if !same || !matches!(id, 0 | 4 | 11 | 16) {
         set(h, 12, "Aguarde…");
+        // Paint the whole new screen at once, before the reading competes for the CPU.
+        RedrawWindow(h, nil(), nil(), RDW_UPDATENOW | RDW_ALLCHILDREN);
     }
     let n = GetWindowTextW(
-        GetDlgItem(h, if matches!(id, 21 | 38) { 29 } else { 24 }),
+        GetDlgItem(
+            h,
+            if matches!(id, 21 | 38 | 41 | 42) {
+                29
+            } else {
+                24
+            },
+        ),
         b.as_mut_ptr(),
         32768,
     );
     let query = String::from_utf16_lossy(&b[..n as usize]);
-    if matches!(id, 28..=31) {
+    if maintenance::handles(id) {
         set(h,12,"Aguardando o Windows. Confira a solicitação de administrador e a janela do utilitário.");
     }
     let handle = h as usize;
     std::thread::spawn(move || {
         let mut s = match dest {
             None if id == 23 => vault::apply(false, mask),
-            None if matches!(id, 28..=31) => maintenance::launch(id, handle),
+            None if id == 48 => cleaner::clean::execute(marks, handle),
+            None if maintenance::handles(id) => maintenance::launch(id, handle),
             Some(target) => transfer::copy(&path, &target),
+            None if id == 42 => transfer::migration::report(
+                &path,
+                std::path::Path::new(query.trim().trim_matches('"')),
+            ),
+            None if id == 41 => transfer::integrity::report(
+                &path,
+                std::path::Path::new(query.trim().trim_matches('"')),
+            ),
             None if id == 38 => {
                 diskbench::compare(&path, std::path::Path::new(query.trim().trim_matches('"')))
             }
@@ -471,11 +779,12 @@ unsafe fn start(h: HWND, id: usize) {
                 storage::compare(&path, std::path::Path::new(query.trim().trim_matches('"')))
             }
             None if id == 19 => storage::search(&path, &query),
+            None if strip::owns(id) => strip::run(id, &path, &extra, handle),
             None => run(id, path),
         };
         if matches!(
             id,
-            2 | 10 | 12 | 14 | 15 | 18 | 23 | 24 | 26 | 28..=31 | 35 | 40
+            2 | 10 | 12 | 14 | 15 | 18 | 23 | 24 | 26 | 28..=31 | 35 | 40 | 44..=48 | 52..=55 | 57..=59 | 61
         ) {
             if let Err(reason) = audit::record(MENU[id], &s) {
                 s.push_str(&format!("\n\nHistórico não atualizado. {reason}"));
@@ -507,7 +816,7 @@ unsafe fn control(h: HWND, id: i32, class: &str, label: &str, style: u32, r: [i3
     let child = CreateWindowExW(
         0,
         w(class).as_ptr(),
-        w(label).as_ptr(),
+        w(&i18n::label(id, class, label)).as_ptr(),
         WS_CHILD | WS_VISIBLE | style,
         r[0],
         r[1],
@@ -524,13 +833,17 @@ unsafe fn layout(h: HWND) {
     let mut r: RECT = std::mem::zeroed();
     GetClientRect(h, &mut r);
     let width = r.right - 260;
-    let current = GetWindowLongPtrW(h, GWLP_USERDATA).unsigned_abs();
+    let current = strip::view(GetWindowLongPtrW(h, GWLP_USERDATA));
     let dashboard = current == 1;
     let live = matches!(current, 1 | 5 | 12 | 17);
     for id in [10, 11, 21] {
         ShowWindow(
             GetDlgItem(h, id),
-            if live || matches!(current, 33 | 34) {
+            if (live && !(id == 21 && current == 5))
+                || matches!(current, 33 | 34)
+                || (id != 21 && (cleanui::panel(current) || current == PREFS + 1))
+                || (id == 21 && current == PREFS + 1)
+            {
                 SW_HIDE
             } else {
                 SW_SHOWNA
@@ -544,7 +857,7 @@ unsafe fn layout(h: HWND) {
     MoveWindow(GetDlgItem(h, 39), 238, 86, width - 280, 29, 1);
     MoveWindow(GetDlgItem(h, 40), 238 + width - 270, 85, 118, 200, 1);
     MoveWindow(GetDlgItem(h, 41), 238 + width - 142, 85, 142, 30, 1);
-    MoveWindow(GetDlgItem(h, 42), 238 + width - 270, 62, 260, 22, 1);
+    MoveWindow(GetDlgItem(h, 42), 238 + width - 270, 62, 88, 22, 1);
     ShowWindow(
         GetDlgItem(h, 23),
         if current == 3 { SW_SHOWNA } else { SW_HIDE },
@@ -558,13 +871,20 @@ unsafe fn layout(h: HWND) {
         },
     );
     MoveWindow(GetDlgItem(h, 23), 238 + width - 289, 20, 145, 30, 1);
-    let busy = matches!(
-        GetWindowLongPtrW(h, GWLP_USERDATA),
-        -2 | -3 | -20 | -22 | -13 | -39
-    );
+    let state = GetWindowLongPtrW(h, GWLP_USERDATA);
+    let busy = state < 0 && cancellable(state.unsigned_abs() - 1);
+    if live && busy {
+        // Same place as Cancelar.
+        ShowWindow(GetDlgItem(h, 41), SW_HIDE);
+    }
     ShowWindow(
         GetDlgItem(h, 14),
-        if busy || live || matches!(current, 33 | 34) {
+        if busy
+            || live
+            || matches!(current, 33 | 34)
+            || cleanui::panel(current)
+            || current == PREFS + 1
+        {
             SW_HIDE
         } else {
             SW_SHOWNA
@@ -591,14 +911,32 @@ unsafe fn layout(h: HWND) {
     for id in [29, 30] {
         ShowWindow(
             GetDlgItem(h, id),
-            if current == 22 || (id == 29 && matches!(current, 13 | 39)) {
+            if matches!(current, 22 | 42 | 43) || (id == 29 && matches!(current, 13 | 39)) {
                 SW_SHOWNA
             } else {
                 SW_HIDE
             },
         );
     }
-    MoveWindow(GetDlgItem(h, 29), 238, 130, width - 119, 30, 1);
+    let checking = matches!(current, 22 | 42 | 43);
+    ShowWindow(
+        GetDlgItem(h, 79),
+        if checking { SW_SHOWNA } else { SW_HIDE },
+    );
+    ShowWindow(
+        GetDlgItem(h, 80),
+        if checking { SW_SHOWNA } else { SW_HIDE },
+    );
+    MoveWindow(GetDlgItem(h, 80), 238 + width - 384, 130, 130, 30, 1);
+    MoveWindow(GetDlgItem(h, 79), 238 + width - 246, 130, 128, 30, 1);
+    MoveWindow(
+        GetDlgItem(h, 29),
+        238,
+        130,
+        width - if checking { 392 } else { 119 },
+        30,
+        1,
+    );
     MoveWindow(GetDlgItem(h, 30), 238 + width - 110, 130, 110, 30, 1);
     for id in 26..=28 {
         ShowWindow(
@@ -623,7 +961,7 @@ unsafe fn layout(h: HWND) {
         MoveWindow(GetDlgItem(h, id), 238 + (id - 31) * 192, 130, 183, 30, 1);
     }
     for id in 33..=37 {
-        let maintenance = matches!(current, 11 | 28..=32);
+        let maintenance = matches!(current, 11 | 28..=32 | 45..=48);
         let visible = maintenance || (id == 33 && matches!(current, 21 | 26 | 27));
         ShowWindow(GetDlgItem(h, id), if visible { SW_SHOWNA } else { SW_HIDE });
         let step = width / 5;
@@ -639,6 +977,19 @@ unsafe fn layout(h: HWND) {
         } else if id == 33 {
             MoveWindow(GetDlgItem(h, id), 622, 130, 149, 30, 1);
         }
+    }
+    let upkeep = matches!(current, 11 | 28..=32 | 45..=48);
+    for id in 81..=84 {
+        ShowWindow(GetDlgItem(h, id), if upkeep { SW_SHOWNA } else { SW_HIDE });
+        let step = width / 4;
+        MoveWindow(
+            GetDlgItem(h, id),
+            238 + (id - 81) * step,
+            166,
+            step - 4,
+            30,
+            1,
+        );
     }
     let choices = if GetWindowLongPtrW(h, GWLP_USERDATA) == 23 {
         vault::count(false) as i32
@@ -689,7 +1040,12 @@ unsafe fn layout(h: HWND) {
         ShowWindow(GetDlgItem(h, id), if visible { SW_SHOWNA } else { SW_HIDE });
         MoveWindow(GetDlgItem(h, id), 238 + x, y, size, 30, 1);
     }
-    let top = if inspect {
+    let cleaning = cleanui::layout(h, GetWindowLongPtrW(h, GWLP_USERDATA), width, r.bottom);
+    let top = if let Some(top) = cleaning {
+        top
+    } else if upkeep {
+        208
+    } else if inspect {
         226
     } else if matches!(current, 4 | 38) {
         205
@@ -699,11 +1055,12 @@ unsafe fn layout(h: HWND) {
         200
     } else if dashboard {
         264
-    } else if matches!(current, 3 | 4 | 11 | 20..=32) {
+    } else if matches!(current, 3 | 4 | 11 | 20..=32 | 42 | 43) {
         175
     } else {
         132
     };
+    let top = strip::layout(h, current, width, top);
     MoveWindow(GetDlgItem(h, 12), 238, top, width, r.bottom - 44 - top, 1);
     MoveWindow(GetDlgItem(h, 19), 238, r.bottom - 33, width, 24, 1);
     for (id, offset, sz) in [(15, 278, 132), (17, 136, 64), (18, 68, 68)] {
@@ -791,7 +1148,20 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
                     normal,
                 );
             }
-            control(h, 13, "STATIC", "4.0 α13", 0, [153, 14, 65, 24], small);
+            let version = env!("CARGO_PKG_VERSION_PRE").replace("alpha.", "α");
+            control(
+                h,
+                13,
+                "STATIC",
+                &format!(
+                    "{}.{} {version}",
+                    env!("CARGO_PKG_VERSION_MAJOR"),
+                    env!("CARGO_PKG_VERSION_MINOR")
+                ),
+                0,
+                [153, 14, 65, 24],
+                small,
+            );
             control(
                 h,
                 14,
@@ -914,6 +1284,24 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
                 [0, 0, 110, 30],
                 normal,
             );
+            control(
+                h,
+                79,
+                "BUTTON",
+                "Integridade",
+                WS_TABSTOP | BS_OWNERDRAW as u32,
+                [0, 0, 128, 30],
+                normal,
+            );
+            control(
+                h,
+                80,
+                "BUTTON",
+                "Prévia cache",
+                WS_TABSTOP | BS_OWNERDRAW as u32,
+                [0, 0, 130, 30],
+                normal,
+            );
             for id in 31..=32 {
                 control(
                     h,
@@ -956,16 +1344,6 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
                 [0, 0, 118, 200],
                 small,
             );
-            let combo = GetDlgItem(h, 40);
-            for rate in RATES {
-                SendMessageW(
-                    combo,
-                    CB_ADDSTRING,
-                    0,
-                    w(&format!("{rate} segundos")).as_ptr() as isize,
-                );
-            }
-            SendMessageW(combo, CB_SETCURSEL, 1, 0);
             control(
                 h,
                 41,
@@ -996,15 +1374,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
                 [0, 0, 130, 200],
                 small,
             );
-            for rate in tray::MINUTES {
-                SendMessageW(
-                    GetDlgItem(h, 43),
-                    CB_ADDSTRING,
-                    0,
-                    w(&format!("{rate} minutos")).as_ptr() as isize,
-                );
-            }
-            SendMessageW(GetDlgItem(h, 43), CB_SETCURSEL, 2, 0);
+            i18n::choices(h);
             control(
                 h,
                 44,
@@ -1047,7 +1417,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
                 h,
                 69,
                 "STATIC",
-                "NOME DO ATALHO    •    INCLUA .LNK",
+                "NOME DO ATALHO .LNK OU DA ENTRADA DO REGISTRO",
                 0,
                 [0, 0, 280, 20],
                 small,
@@ -1093,12 +1463,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
                 normal,
             );
             SendMessageW(GetDlgItem(h, 70), EM_SETLIMITTEXT, 128, 0);
-            SendMessageW(
-                GetDlgItem(h, 70),
-                0x1501,
-                1,
-                w("Buscar    Ctrl+K").as_ptr() as isize,
-            );
+            i18n::search_hint(h);
             for (id, label) in [(71, "Tema"), (72, "Cor")] {
                 control(
                     h,
@@ -1119,19 +1484,52 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
                 [20, 102, 191, 28],
                 small,
             );
+            for id in 81..=84 {
+                control(
+                    h,
+                    id,
+                    "BUTTON",
+                    MENU[(id - 37) as usize],
+                    WS_TABSTOP | BS_OWNERDRAW as u32,
+                    [0, 0, 140, 30],
+                    small,
+                );
+            }
+            cleanui::create(h, normal, small);
+            strip::create(h, normal, small);
+            navigation::restore(h);
             navigation::arrange(h);
             SetTimer(h, 1, 5000, None);
             start(h, 0);
+            if prefs::get().widget {
+                let _ = widget::show();
+            }
         }
+        WM_SETTINGCHANGE | WM_SYSCOLORCHANGE => navigation::restore(h),
+        WM_COMMAND if strip::BUTTONS.contains(&a) => strip::click(h, a),
         WM_GETMINMAXINFO => {
-            (*(b as *mut MINMAXINFO)).ptMinTrackSize = POINT { x: 888, y: 676 };
+            (*(b as *mut MINMAXINFO)).ptMinTrackSize = POINT { x: 888, y: 700 };
         }
+        WM_NOTIFY => cleanui::notify(h, b),
+        WM_COMMAND if (81..=84).contains(&a) => start(h, a - 37),
+        WM_COMMAND if a == 86 => start(h, 43),
+        WM_COMMAND if a == 87 => start(h, 48),
         WM_COMMAND if (74..=78).contains(&a) => start(h, a - 38),
         WM_COMMAND if a & 65535 == 70 && a >> 16 == EN_CHANGE as usize => navigation::arrange(h),
-        WM_COMMAND if matches!(a, 71 | 72) => navigation::theme(h, a == 71),
+        WM_COMMAND if matches!(a, 71 | 72) => {
+            navigation::theme(h, a == 71);
+            if GetWindowLongPtrW(h, GWLP_USERDATA).unsigned_abs() == PREFS + 1 {
+                start(h, PREFS);
+            }
+        }
         WM_SIZE if a != SIZE_MINIMIZED as usize => {
             navigation::arrange(h);
             layout(h);
+        }
+        // Without this Windows clears each button in white before it is drawn.
+        WM_CTLCOLORBTN => {
+            SetDCBrushColor(a as HDC, navigation::card());
+            return GetStockObject(DC_BRUSH) as isize;
         }
         WM_CTLCOLOREDIT | WM_CTLCOLORSTATIC => {
             let dc = a as HDC;
@@ -1144,6 +1542,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
                 || id == 62
                 || id == 66
                 || id == 70
+                || id == strip::FIELD
             {
                 navigation::card()
             } else {
@@ -1167,7 +1566,11 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
         }
         WM_DRAWITEM => {
             let d = &*(b as *const DRAWITEMSTRUCT);
-            let active = GetWindowLongPtrW(h, GWLP_USERDATA).unsigned_abs() + 100 == a;
+            let panel = strip::view(GetWindowLongPtrW(h, GWLP_USERDATA));
+            let active = panel + 100 == a
+                || (matches!(panel, 42 | 43) && a == 122)
+                || (panel == 49 && a == 144)
+                || (matches!(panel, 28..=32 | 45..=48) && a == 111);
             let mut r = d.rcItem;
             SetDCBrushColor(
                 d.hDC,
@@ -1190,10 +1593,10 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
             if d.itemState & ODS_FOCUS != 0 {
                 DrawFocusRect(d.hDC, &r);
             }
-            r.left += 14;
+            r.left += if strip::BUTTONS.contains(&a) { 8 } else { 14 };
             DrawTextW(
                 d.hDC,
-                w(match a {
+                w(&i18n::tr(match a {
                     14 => "Pasta…",
                     26..=28 => MENU[a - 4],
                     67 | 68 => MENU[a - 33],
@@ -1205,13 +1608,19 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
                     41 => "Zerar amostras",
                     31..=37 => MENU[a - 6],
                     30 => "Comparar",
+                    79 => "Integridade",
+                    80 => "Prévia cache",
                     25 => "Buscar",
                     22 => "Cancelar",
                     17 => "CSV",
                     18 => "JSON",
-                    101..=122 => MENU[a - 101],
+                    81..=84 => MENU[a - 37],
+                    86 => "Analisar",
+                    87 => "Limpar selecionados",
+                    91..=96 => strip::name(panel, a),
+                    a if a > 100 && ORDER.contains(&(a - 101)) => MENU[a - 101],
                     _ => "",
-                })
+                }))
                 .as_ptr(),
                 -1,
                 &mut r,
@@ -1233,7 +1642,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
         }
         WM_COMMAND if a & 65535 == 39 && a >> 16 == EN_CHANGE as usize => {
             if matches!(
-                GetWindowLongPtrW(h, GWLP_USERDATA).unsigned_abs(),
+                strip::view(GetWindowLongPtrW(h, GWLP_USERDATA)),
                 1 | 5 | 12 | 17
             ) {
                 render_live(h);
@@ -1256,7 +1665,17 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
             }
         }
         WM_COMMAND if a == 23 => tray::enable(h),
-        WM_COMMAND if (a & 65535) == 11 && (a >> 16) == EN_CHANGE as usize => {
+        WM_COMMAND if matches!(a & 65535, 11 | 29) && (a >> 16) == EN_CHANGE as usize => {
+            let state = GetWindowLongPtrW(h, GWLP_USERDATA);
+            if let Some(message) = invalidation(state) {
+                if state < 0 {
+                    storage::CANCEL.store(true, std::sync::atomic::Ordering::Relaxed);
+                }
+                set(h, 12, message);
+            }
+            if a & 65535 == 29 {
+                return 0;
+            }
             if SendMessageW(GetDlgItem(h, 23), BM_GETCHECK, 0, 0) == 1 {
                 tray::stop(h);
                 set(h, 19, "Caminho alterado. Monitoramento desligado.");
@@ -1265,6 +1684,15 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
         tray::CALLBACK if b as u32 == WM_LBUTTONUP => {
             ShowWindow(h, SW_RESTORE);
             SetForegroundWindow(h);
+        }
+        tray::CALLBACK
+            if a == 1
+                && GetWindowLongPtrW(h, GWLP_USERDATA) == 3
+                && SendMessageW(GetDlgItem(h, 23), BM_GETCHECK, 0, 0) == 1 =>
+        {
+            if let Some(status) = tray::feedback(b as u32) {
+                set(h, 19, status);
+            }
         }
         WM_TIMER
             if a == 2
@@ -1284,10 +1712,13 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
         WM_COMMAND if matches!(a, 31..=37) => start(h, a - 6),
         WM_COMMAND if matches!(a, 67 | 68) => start(h, a - 33),
         WM_COMMAND if matches!(a, 63 | 64) => start(h, a - 31),
+        WM_COMMAND if a == 80 => start(h, 42),
+        WM_COMMAND if a == 79 => start(h, 41),
         WM_COMMAND if a == 30 => start(h, 21),
         WM_COMMAND if (26..=28).contains(&a) => start(h, a - 4),
         WM_COMMAND if a == 25 => start(h, 19),
         WM_COMMAND if a == 22 => {
+            NEXT.store(0, std::sync::atomic::Ordering::Relaxed);
             bench::cancel();
             diskbench::cancel();
             storage::CANCEL.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -1311,7 +1742,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
                 CoTaskMemFree(item.cast());
             }
         }
-        WM_COMMAND if (101..=122).contains(&a) => start(h, a - 101),
+        WM_COMMAND if a > 100 && ORDER.contains(&(a - 101)) => start(h, a - 101),
         WM_COMMAND if matches!(a, 17 | 18) && GetWindowLongPtrW(h, GWLP_USERDATA) > 0 => {
             let field = GetDlgItem(h, 12);
             let mut buf = vec![0u16; GetWindowTextLengthW(field) as usize + 1];
@@ -1319,13 +1750,19 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
             export::save(h, &String::from_utf16_lossy(&buf[..n as usize]), a == 18);
         }
         WM_APP => {
-            if let Some(s) = RESULT.lock().unwrap().take() {
+            if let Some(mut s) = RESULT.lock().unwrap().take() {
+                if let Some(message) = discard_preview(
+                    GetWindowLongPtrW(h, GWLP_USERDATA),
+                    storage::CANCEL.load(std::sync::atomic::Ordering::Relaxed),
+                ) {
+                    s = message.into();
+                }
                 InvalidateRect(GetDlgItem(h, 20), nil(), 0);
                 if SendMessageW(GetDlgItem(h, 23), BM_GETCHECK, 0, 0) == 1 {
                     tray::publish(h, &s);
                 }
                 if matches!(
-                    GetWindowLongPtrW(h, GWLP_USERDATA).unsigned_abs(),
+                    strip::view(GetWindowLongPtrW(h, GWLP_USERDATA)),
                     1 | 5 | 12 | 17
                 ) {
                     *LIVE.lock().unwrap() = s;
@@ -1334,18 +1771,22 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
                     set(h, 12, &format!("\n{s}"));
                 }
                 SetWindowLongPtrW(h, GWLP_USERDATA, GetWindowLongPtrW(h, GWLP_USERDATA).abs());
+                if GetWindowLongPtrW(h, GWLP_USERDATA) == 44 {
+                    cleanui::fill(h);
+                }
                 layout(h);
+                let next = NEXT.swap(0, std::sync::atomic::Ordering::Relaxed);
+                if next > 0 {
+                    start(h, next - 1);
+                }
             }
         }
-        WM_CLOSE if matches!(GetWindowLongPtrW(h, GWLP_USERDATA), -32..=-29) => {
-            set(
-                h,
-                19,
-                "Aguarde o utilitário do Windows terminar antes de fechar.",
-            );
+        WM_CLOSE if wait_before_close(GetWindowLongPtrW(h, GWLP_USERDATA)) => {
+            set(h, 19, "Aguarde a conclusão da operação antes de fechar.");
         }
         WM_DESTROY => {
             tray::stop(h);
+            widget::close();
             PostQuitMessage(0)
         }
         _ => return DefWindowProcW(h, m, a, b),
@@ -1356,6 +1797,28 @@ mod endurance;
 fn main() {
     let mut args = std::env::args_os().skip(1);
     let mode = args.next();
+    if mode.as_deref() == Some(std::ffi::OsStr::new("--admin-task")) {
+        let task = args.next().and_then(|s| s.into_string().ok());
+        let pipe = args.next().and_then(|s| s.into_string().ok());
+        let ok = args.next().is_none()
+            && task
+                .zip(pipe)
+                .is_some_and(|(t, p)| broker::worker(&t, &p).is_ok());
+        std::process::exit(if ok { 0 } else { 2 });
+    }
+    if let Some(m @ ("--validate-short" | "--validate-24h")) =
+        mode.as_ref().and_then(|s| s.to_str())
+    {
+        let Some(file) = args.next() else {
+            std::process::exit(2)
+        };
+        if args.next().is_some()
+            || endurance::validate(std::path::Path::new(&file), m == "--validate-short").is_err()
+        {
+            std::process::exit(2)
+        }
+        return;
+    }
     if let Some(m @ ("--monitor-24h" | "--monitor-check")) = mode.as_ref().and_then(|s| s.to_str())
     {
         if args.next().is_some() || endurance::run(m == "--monitor-check").is_err() {
@@ -1374,6 +1837,7 @@ fn main() {
     }
     unsafe {
         SetProcessDPIAware();
+        prefs::load();
         windows_sys::Win32::System::Com::CoInitializeEx(nil(), 2);
         let class = w("OptimizeAlpha");
         let instance = GetModuleHandleW(nil());
@@ -1389,7 +1853,12 @@ fn main() {
         let h = CreateWindowExW(
             0,
             class.as_ptr(),
-            w("Optimize 4.0   /   System Management & Optimization Suite").as_ptr(),
+            w(concat!(
+                "Optimize ",
+                env!("CARGO_PKG_VERSION"),
+                "   /   System Management & Optimization Suite"
+            ))
+            .as_ptr(),
             WS_OVERLAPPEDWINDOW | WS_VISIBLE | WS_CLIPCHILDREN,
             CW_USEDEFAULT,
             CW_USEDEFAULT,

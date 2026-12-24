@@ -1,9 +1,14 @@
 //! Bounded, read-only logical-size treemap. Navigation uses the snapshot only.
+use crate::{i18n::tr, navigation};
 use std::{
     fs,
     os::windows::fs::MetadataExt,
     path::{Component, Path, Prefix},
     ptr::null_mut,
+    sync::{
+        atomic::{AtomicIsize, Ordering::Relaxed},
+        mpsc::{channel, Sender},
+    },
 };
 use windows_sys::Win32::{
     Foundation::*, Graphics::Gdi::*, System::LibraryLoader::GetModuleHandleW,
@@ -202,9 +207,12 @@ impl Map {
         )
     }
     unsafe fn draw(&mut self, dc: HDC, r: RECT) {
-        fill(dc, &r, 0x211e1b);
+        let (bg, ink) = (navigation::bg(), navigation::ink());
+        let (light, contrast) = (navigation::light(), navigation::contrast());
+        fill(dc, &r, bg);
         SetBkMode(dc, TRANSPARENT as i32);
-        let old = SelectObject(dc, GetStockObject(DEFAULT_GUI_FONT));
+        let face = crate::font(14, false);
+        let old = SelectObject(dc, face);
         let id = self.current();
         let n = &self.arena[id];
         let head = |top: i32| RECT {
@@ -213,7 +221,7 @@ impl Map {
             right: r.right - 16,
             bottom: top + 24,
         };
-        let accent = 0xa3e578;
+        let accent = navigation::accent();
         let trail = self
             .trail
             .iter()
@@ -223,7 +231,7 @@ impl Map {
         label(
             dc,
             head(8),
-            &format!("‹   Voltar      |      {trail}"),
+            &format!("‹   {}      |      {trail}", tr("Voltar")),
             accent,
         );
         let info = if let Some(i) = self.focus {
@@ -236,11 +244,12 @@ impl Map {
             )
         } else {
             format!(
-                "{}     •     Abra pastas com um clique. Botão direito volta. Esc fecha.",
-                size(n.bytes)
+                "{}     •     {}",
+                size(n.bytes),
+                tr("Abra pastas com um clique. Botão direito volta. Esc fecha.")
             )
         };
-        label(dc, head(36), &info, 0xffffff);
+        label(dc, head(36), &info, ink);
         self.tiles.clear();
         layout(
             &self.arena,
@@ -257,8 +266,8 @@ impl Map {
             label(
                 dc,
                 head(85),
-                "Nenhum arquivo acessível com tamanho positivo.",
-                0xffffff,
+                &tr("Nenhum arquivo acessível com tamanho positivo."),
+                ink,
             )
         }
         for (index, &(i, mut tile)) in self.tiles.iter().enumerate() {
@@ -269,13 +278,28 @@ impl Map {
             if tile.right <= tile.left || tile.bottom <= tile.top {
                 continue;
             }
-            let c = [
-                0x68541c, 0x775430, 0x814955, 0x525e20, 0x506e30, 0x584775, 0x764835,
-            ];
+            let c = if light {
+                [
+                    0xe8e0bf, 0xf2d8c5, 0xf0d0dd, 0xcfe6cf, 0xd0ead9, 0xd8d0f2, 0xf0d4d0,
+                ]
+            } else {
+                [
+                    0x68541c, 0x775430, 0x814955, 0x525e20, 0x506e30, 0x584775, 0x764835,
+                ]
+            };
             let focus = self.focus == Some(i);
-            fill(dc, &tile, if focus { accent } else { c[index % c.len()] });
+            let color = match (focus, contrast) {
+                (true, _) => accent,
+                (_, true) => bg,
+                _ => c[index % c.len()],
+            };
+            fill(dc, &tile, color);
+            if contrast {
+                SetDCBrushColor(dc, ink);
+                FrameRect(dc, &tile, GetStockObject(DC_BRUSH));
+            }
             let f = &self.arena[i];
-            let fg = if focus { 0x211e1b } else { 0xffffff };
+            let fg = if focus { bg } else { ink };
             if tile.right - tile.left > 50 && tile.bottom - tile.top > 20 {
                 tile.left += 7;
                 tile.right -= 5;
@@ -290,8 +314,9 @@ impl Map {
                 }
             }
         }
-        label(dc, head(r.bottom - 33), &self.status(), accent);
+        label(dc, head(r.bottom - 33), &tr(&self.status()), accent);
         SelectObject(dc, old);
+        DeleteObject(face);
     }
 }
 unsafe extern "system" fn window(h: HWND, msg: u32, a: usize, b: isize) -> isize {
@@ -352,65 +377,110 @@ unsafe extern "system" fn window(h: HWND, msg: u32, a: usize, b: isize) -> isize
             }
             InvalidateRect(h, null_mut(), 0);
         }
+        WM_APP => dress(h),
         WM_SIZE => {
             InvalidateRect(h, null_mut(), 0);
         }
         WM_DESTROY => {
             SetWindowLongPtrW(h, GWLP_USERDATA, 0);
+            let _ = OPEN.compare_exchange(h as isize, 0, Relaxed, Relaxed);
             PostQuitMessage(0);
         }
         _ => return DefWindowProcW(h, msg, a, b),
     }
     0
 }
+/// Handle of the map on screen. A new map takes the place of the previous one.
+static OPEN: AtomicIsize = AtomicIsize::new(0);
+/// Applies the current theme and language to an open map.
+pub fn refresh() {
+    let h = OPEN.load(Relaxed);
+    if h != 0 {
+        // SAFETY: posting to a window that has just closed fails without effect.
+        unsafe { PostMessageW(h as HWND, WM_APP, 0, 0) };
+    }
+}
+unsafe fn dress(h: HWND) {
+    let title = tr("Mapa de armazenamento");
+    SetWindowTextW(h, wide(&format!("Optimize   /   {title}")).as_ptr());
+    navigation::caption(h);
+    InvalidateRect(h, null_mut(), 0);
+}
+unsafe fn create() -> Result<HWND, String> {
+    let inst = GetModuleHandleW(null_mut());
+    let class = wide("Optimize4Tree");
+    let wc = WNDCLASSW {
+        lpfnWndProc: Some(window),
+        hInstance: inst,
+        hCursor: LoadCursorW(null_mut(), IDC_ARROW),
+        lpszClassName: class.as_ptr(),
+        ..std::mem::zeroed()
+    };
+    if RegisterClassW(&wc) == 0 && GetLastError() != 1410 {
+        return Err("Falha ao registrar a janela.".into());
+    }
+    let h = CreateWindowExW(
+        0,
+        class.as_ptr(),
+        wide("Optimize").as_ptr(),
+        WS_OVERLAPPEDWINDOW,
+        CW_USEDEFAULT,
+        CW_USEDEFAULT,
+        960,
+        660,
+        null_mut(),
+        null_mut(),
+        inst,
+        null_mut(),
+    );
+    if h.is_null() {
+        return Err("Falha ao abrir o mapa.".into());
+    }
+    Ok(h)
+}
+/// Runs the window on its own thread, so the other screens stay available.
+unsafe fn serve(mut map: Map, ready: Sender<Result<(), String>>) {
+    let h = match create() {
+        Ok(h) => h,
+        Err(e) => {
+            let _ = ready.send(Err(e));
+            return;
+        }
+    };
+    // The window cannot outlive this stack-owned snapshot on its thread.
+    SetWindowLongPtrW(h, GWLP_USERDATA, (&mut map as *mut Map) as isize);
+    let old = OPEN.swap(h as isize, Relaxed);
+    if old != 0 {
+        PostMessageW(old as HWND, WM_CLOSE, 0, 0);
+    }
+    dress(h);
+    ShowWindow(h, SW_SHOW);
+    let _ = ready.send(Ok(()));
+    let mut msg = std::mem::zeroed();
+    while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+    if IsWindow(h) != 0 {
+        DestroyWindow(h);
+    }
+}
 pub fn show(path: &Path) -> String {
-    let mut map = match collect(path) {
+    let map = match collect(path) {
         Ok(m) => m,
         Err(e) => return e,
     };
-    unsafe {
-        let inst = GetModuleHandleW(null_mut());
-        let class = wide("Optimize4Tree");
-        let wc = WNDCLASSW {
-            lpfnWndProc: Some(window),
-            hInstance: inst,
-            hCursor: LoadCursorW(null_mut(), IDC_ARROW),
-            lpszClassName: class.as_ptr(),
-            ..std::mem::zeroed()
-        };
-        if RegisterClassW(&wc) == 0 && GetLastError() != 1410 {
-            return "Falha ao registrar a janela.".into();
-        }
-        let h = CreateWindowExW(
-            0,
-            class.as_ptr(),
-            wide("Optimize   /   Mapa de armazenamento").as_ptr(),
-            WS_OVERLAPPEDWINDOW,
-            CW_USEDEFAULT,
-            CW_USEDEFAULT,
-            960,
-            660,
-            null_mut(),
-            null_mut(),
-            inst,
-            null_mut(),
-        );
-        if h.is_null() {
-            return "Falha ao abrir o mapa.".into();
-        }
-        // The window cannot outlive this stack-owned snapshot on the worker thread.
-        SetWindowLongPtrW(h, GWLP_USERDATA, (&mut map as *mut Map) as isize);
-        ShowWindow(h, SW_SHOW);
-        let mut msg = std::mem::zeroed();
-        while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-        }
-        if IsWindow(h) != 0 {
-            DestroyWindow(h);
-        }
+    let status = map.status();
+    let (ready, opened) = channel();
+    std::thread::spawn(move || unsafe { serve(map, ready) });
+    match opened.recv() {
+        Ok(Ok(())) => format!(
+            "Mapa aberto em outra janela    •    {}\n{status}\n\nAs demais telas continuam disponíveis. Um novo mapa substitui o anterior.",
+            path.display()
+        ),
+        Ok(Err(e)) => e,
+        Err(_) => "Falha ao abrir o mapa.".into(),
     }
-    format!("Mapa fechado    •    {}\n{}", path.display(), map.status())
 }
 #[cfg(test)]
 mod tests {

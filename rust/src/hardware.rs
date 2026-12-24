@@ -55,7 +55,7 @@ unsafe extern "system" {
     ) -> i32;
 }
 
-fn times() -> Option<[u64; 3]> {
+pub fn times() -> Option<[u64; 3]> {
     let mut idle = FileTime::default();
     let mut kernel = FileTime::default();
     let mut user = FileTime::default();
@@ -64,7 +64,7 @@ fn times() -> Option<[u64; 3]> {
         .then(|| [idle.ticks(), kernel.ticks(), user.ticks()])
 }
 
-fn usage(start: [u64; 3], end: [u64; 3]) -> Option<f64> {
+pub fn usage(start: [u64; 3], end: [u64; 3]) -> Option<f64> {
     // Windows counts idle time as part of kernel time.
     let idle = end[0].checked_sub(start[0])?;
     let kernel = end[1].checked_sub(start[1])?;
@@ -250,6 +250,10 @@ fn physical_memory() -> (Memory, bool) {
     let valid = unsafe { GlobalMemoryStatusEx(&mut mem) } != 0 && mem.total >= mem.available;
     let ok = valid && mem.total > 0;
     (mem, ok)
+}
+pub fn ram_load() -> Option<u32> {
+    let (mem, valid) = physical_memory();
+    valid.then_some(mem.load)
 }
 pub fn total_ram() -> Option<u64> {
     let (mem, valid) = physical_memory();

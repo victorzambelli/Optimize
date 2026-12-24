@@ -233,6 +233,10 @@ pub fn report() -> String {
         return "Benchmark já em andamento.".into();
     };
     STOP.store(false, Ordering::Release);
+    let thermal = match crate::thermal::guard() {
+        Ok(note) => note,
+        Err(reason) => return reason,
+    };
     let mut data = vec![0u8; BLOCKS * MIB];
     let mut dest = vec![0u8; data.len()];
     let mut seed = 0x9e3779b97f4a7c15;
@@ -308,6 +312,7 @@ pub fn report() -> String {
         "Pasta temporária • {}\nArquivo de teste de 8 MiB com remoção automática ao fechar.\n",
         dir.display()
     );
+    let _ = writeln!(out, "{thermal}\n");
     out.push_str("Execute novamente para comparar nesta sessão. A carga do sistema e os caches da CPU e do Windows afetam os resultados. A releitura pode vir da RAM. Este teste não mede a velocidade física isolada do disco.");
     out
 }

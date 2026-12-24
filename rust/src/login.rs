@@ -192,7 +192,13 @@ fn change(
         "{action}    •    {name}\nOperação concluída. Volte a Inicialização para conferir."
     ))
 }
+fn shortcut(name: &str) -> bool {
+    name.to_ascii_lowercase().ends_with(".lnk")
+}
 pub fn confirm(name: &str) -> Option<String> {
+    if !shortcut(name) {
+        return crate::startreg::confirm(name);
+    }
     let lock = PLAN.lock().ok()?;
     let p = lock.as_ref()?;
     if p.name != name || p.at.elapsed().as_secs() >= 120 {
@@ -205,6 +211,9 @@ pub fn confirm(name: &str) -> Option<String> {
     ))
 }
 pub fn operation(name: &str, commit: bool) -> String {
+    if !shortcut(name) {
+        return crate::startreg::operation(name, commit);
+    }
     let mut plan = PLAN.lock().unwrap();
     let result = (|| {
         change(

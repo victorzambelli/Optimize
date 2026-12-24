@@ -30,7 +30,7 @@ $out=[UiCheck]::GetDlgItem($h,12)
 [void][UiCheck]::SendMessage([UiCheck]::GetDlgItem($h,29),12,0,[Text.StringBuilder]::new("$PSScriptRoot\src"))
 $snap=0
 $afterSensors=$false
-foreach($id in 1,2,3,3,4,5,6,7,8,9,10,11,12,13,14,17,5,18,20,21,22,23,24,25,26,27,28,6,29,30,31,32,33){
+foreach($id in 1,2,3,3,4,5,6,7,8,9,10,11,12,13,14,17,5,18,20,21,22,23,24,25,26,27,28,6,29,30,31,32,33,44,70){
 if($id -eq 3 -and $snap -eq 1){
 [void][UiCheck]::SendMessage([UiCheck]::GetDlgItem($h,23),245,0,$null)
 [void][UiCheck]::SendMessage([UiCheck]::GetDlgItem($h,43),334,0,$null)
@@ -49,6 +49,8 @@ $d=New-Item -ItemType Directory -Path "$env:LOCALAPPDATA\bench$field"
 [void][UiCheck]::SendMessage([UiCheck]::GetDlgItem($h,$field),12,0,[Text.StringBuilder]::new($d.FullName))
 }
 [void][UiCheck]::SendMessage($h,273,76,$null)
+}elseif($id -in 44,70){
+[void][UiCheck]::SendMessage($h,273,($id+100),$null)
 }elseif($id -ge 30){
 [void][UiCheck]::SendMessage([UiCheck]::GetDlgItem($h,62),12,0,[Text.StringBuilder]::new([string]$p.Id))
 $cmd=@(74,75,77)[$id-30]
@@ -119,6 +121,8 @@ if($v.DedicatedUsage -gt 0 -or $v.SharedUsage -gt 0){$positive++}
 if($id -eq 17){$afterSensors=$true}
 if($id -eq 17 -and $s.ToString() -notmatch "Diagn.stico de temperatura WMI"){throw "Sensor report missing"}
 if($id -eq 3){
+$s=New-Object Text.StringBuilder 20000
+[void][UiCheck]::SendMessage($out,13,20000,$s)
 $snap++
 if(($snap -eq 1 -and $s.ToString() -notmatch "Primeira") -or ($snap -eq 2 -and $s.ToString() -notmatch "CRESCIMENTO")){throw "Snapshot $snap failed"}
 }
@@ -148,7 +152,9 @@ Start-Sleep -Milliseconds 1200
 if($s.ToString() -notmatch "Rede"){throw "Reset failed"}
 "Live filter, interval and reset OK"
 }
-if($id -ge 30 -and $s.ToString() -notmatch (@("PROGRAMAS","Regras personalizadas","Indispon","MiB/s")[$id-30])){throw "Screen $id failed"}
+if($id -eq 44 -and $s.ToString() -notmatch "Nenhuma limpeza foi preparada|nada foi removido"){throw "Cleaning preview failed"}
+if($id -eq 70 -and $s.ToString() -notmatch "Idioma"){throw "Preferences failed"}
+if($id -in 30..33 -and $s.ToString() -notmatch (@("PROGRAMAS","Regras personalizadas","Indispon","MiB/s")[$id-30])){throw "Screen $id failed"}
 if($id -eq 26 -and $s.ToString() -notmatch "AUTHENTICODE"){throw "Signature failed"}
 if($id -eq 27 -and $s.ToString() -notmatch "PID $($p.Id)\b"){throw "Current process missing"}
 if($id -eq 28 -and $s.ToString() -notmatch "0x"){throw "Windows trust code missing"}

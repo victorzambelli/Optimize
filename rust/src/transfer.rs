@@ -124,6 +124,10 @@ fn source(path: &Path) -> io::Result<File> {
     if !m.is_file() || m.file_attributes() & RISK != 0 || m.len() > LIMIT {
         return Err(fail("apenas arquivos locais comuns de até 2 GiB"));
     }
+    check_stream(&f)?;
+    Ok(f)
+}
+fn check_stream(f: &File) -> io::Result<()> {
     // FILE_STREAM_INFO begins with next offset and UTF-16 byte count. Only ::$DATA is allowed.
     let mut info = [0u64; 128];
     // SAFETY: aligned, writable 1024-byte buffer and live source handle.
@@ -137,7 +141,7 @@ fn source(path: &Path) -> io::Result<File> {
             "fluxos adicionais ou sistema de arquivos sem suporte à verificação",
         ));
     }
-    Ok(f)
+    Ok(())
 }
 
 #[repr(C)]
@@ -171,6 +175,75 @@ fn publish(file: &File, to: &Path) -> io::Result<()> {
         return Err(io::Error::last_os_error());
     }
     Ok(())
+}
+
+// Publish a report only after it is fully flushed. Never touch an existing destination.
+pub(crate) fn save_report(
+    to: &Path,
+    write: impl FnOnce(&mut File) -> io::Result<()>,
+) -> io::Result<()> {
+    let _pins = lock_parents(to)?;
+    let parent = to.parent().ok_or_else(|| fail("pasta inválida"))?;
+    let serial = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let stage = parent.join(format!(".opt-report-{serial:x}.tmp"));
+    valid(&stage)?;
+    if stage == to {
+        return Err(fail("nome reservado"));
+    }
+    let mut file = OpenOptions::new()
+        .access_mode(0x40000000 | DELETE)
+        .share_mode(0)
+        .create_new(true)
+        .custom_flags(NO_FOLLOW)
+        .open(stage)?;
+    let result = write(&mut file)
+        .and_then(|_| file.sync_all())
+        .and_then(|_| publish(&file, to));
+    if result.is_err() {
+        // FILE_DISPOSITION_INFO applies only to our unpublished, exclusive temporary handle.
+        let yes = 1u8;
+        if unsafe {
+            SetFileInformationByHandle(file.as_raw_handle(), 4, (&yes as *const u8).cast(), 1)
+        } == 0
+        {
+            return Err(fail(
+                "falha ao exportar, arquivo temporário permaneceu na pasta",
+            ));
+        }
+    }
+    result
+}
+
+#[test]
+fn atomic_export_fixture() {
+    let dir = std::env::temp_dir().join(format!(
+        "OptReport-{}",
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let target = dir.join("relatório.csv");
+    assert!(save_report(&target, |f| {
+        f.write_all(b"partial")?;
+        Err(fail("fixture"))
+    })
+    .is_err());
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
+    save_report(&target, |f| f.write_all(b"complete")).unwrap();
+    assert!(save_report(&target, |f| f.write_all(b"do not overwrite")).is_err());
+    assert_eq!(fs::read(&target).unwrap(), b"complete");
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+    assert!(save_report(&dir.join("relatório.csv:ads"), |_| Ok(())).is_err());
+    if let Some(root) = std::env::var_os("OPTIMIZE_MIGRATION_JUNCTION") {
+        let linked = std::path::PathBuf::from(root).join("alias/redirected.json");
+        assert!(save_report(&linked, |_| Ok(())).is_err());
+        assert!(!linked.exists());
+    }
 }
 
 fn transfer(from: &Path, to: &Path) -> io::Result<u64> {
@@ -312,3 +385,13 @@ mod tests {
         fs::remove_dir(dir).unwrap();
     }
 }
+
+#[path = "integrity.rs"]
+pub mod integrity;
+
+#[path = "migration.rs"]
+pub mod migration;
+
+#[cfg(test)]
+#[path = "migration_lab.rs"]
+mod migration_lab;

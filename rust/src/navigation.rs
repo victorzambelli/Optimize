@@ -1,8 +1,35 @@
 use super::*;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
+use windows_sys::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
 static LIGHT: AtomicBool = AtomicBool::new(false);
 static COLOR: AtomicUsize = AtomicUsize::new(0);
+/// Windows high contrast replaces the palette with the user's system colours.
+static CONTRAST: AtomicBool = AtomicBool::new(false);
+fn system(index: i32) -> Option<u32> {
+    // SAFETY: the function accepts any index and has no side effect.
+    CONTRAST
+        .load(Relaxed)
+        .then(|| unsafe { GetSysColor(index) })
+}
+pub fn light() -> bool {
+    LIGHT.load(Relaxed)
+}
+pub fn contrast() -> bool {
+    CONTRAST.load(Relaxed)
+}
+/// Title bar in the colour of the theme.
+pub unsafe fn caption(h: HWND) {
+    let dark = (!light()) as i32;
+    DwmSetWindowAttribute(h, 20, (&dark as *const i32).cast(), 4);
+    // Windows 10 only redraws the bar when the window changes between active and inactive.
+    let active = (GetForegroundWindow() == h) as usize;
+    SendMessageW(h, WM_NCACTIVATE, 1 - active, 0);
+    SendMessageW(h, WM_NCACTIVATE, active, 0);
+}
 pub fn bg() -> u32 {
+    if let Some(c) = system(COLOR_WINDOW) {
+        return c;
+    }
     if LIGHT.load(Relaxed) {
         0xf6f4f1
     } else {
@@ -10,6 +37,9 @@ pub fn bg() -> u32 {
     }
 }
 pub fn card() -> u32 {
+    if let Some(c) = system(COLOR_WINDOW) {
+        return c;
+    }
     if LIGHT.load(Relaxed) {
         0xffffff
     } else {
@@ -17,6 +47,9 @@ pub fn card() -> u32 {
     }
 }
 pub fn ink() -> u32 {
+    if let Some(c) = system(COLOR_WINDOWTEXT) {
+        return c;
+    }
     if LIGHT.load(Relaxed) {
         0x30251a
     } else {
@@ -24,6 +57,9 @@ pub fn ink() -> u32 {
     }
 }
 pub fn accent() -> u32 {
+    if let Some(c) = system(COLOR_HIGHLIGHT) {
+        return c;
+    }
     let i = COLOR.load(Relaxed) % 4;
     if LIGHT.load(Relaxed) {
         [0x536c00, 0xad540d, 0x983973, 0x1a4294][i]
@@ -32,6 +68,9 @@ pub fn accent() -> u32 {
     }
 }
 pub fn alt() -> u32 {
+    if let Some(c) = system(COLOR_HOTLIGHT) {
+        return c;
+    }
     if LIGHT.load(Relaxed) {
         0x954630
     } else {
@@ -44,8 +83,32 @@ pub unsafe fn theme(h: HWND, toggle: bool) {
     } else {
         COLOR.fetch_add(1, Relaxed);
     }
-    let dark = (!LIGHT.load(Relaxed)) as i32;
-    DwmSetWindowAttribute(h, 20, (&dark as *const i32).cast(), 4);
+    let _ = prefs::edit(|p| {
+        p.light = LIGHT.load(Relaxed);
+        p.color = COLOR.load(Relaxed) % 4;
+    });
+    repaint(h);
+}
+/// Applies the saved choices and the current accessibility settings of Windows.
+pub unsafe fn restore(h: HWND) {
+    let p = prefs::get();
+    LIGHT.store(p.light, Relaxed);
+    COLOR.store(p.color, Relaxed);
+    let mut info: HIGHCONTRASTW = std::mem::zeroed();
+    info.cbSize = std::mem::size_of::<HIGHCONTRASTW>() as u32;
+    let ok = SystemParametersInfoW(
+        SPI_GETHIGHCONTRAST,
+        info.cbSize,
+        (&mut info as *mut HIGHCONTRASTW).cast(),
+        0,
+    );
+    CONTRAST.store(ok != 0 && info.dwFlags & HCF_HIGHCONTRASTON != 0, Relaxed);
+    repaint(h);
+}
+unsafe fn repaint(h: HWND) {
+    cleanui::colors(h);
+    caption(h);
+    treemap::refresh();
     RedrawWindow(
         h,
         nil(),
@@ -53,7 +116,7 @@ pub unsafe fn theme(h: HWND, toggle: bool) {
         RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW,
     );
 }
-fn fold(s: &str) -> String {
+pub fn fold(s: &str) -> String {
     s.to_lowercase()
         .chars()
         .map(|c| match c {
@@ -69,26 +132,29 @@ fn fold(s: &str) -> String {
 }
 fn matches_query(i: usize, q: &str) -> bool {
     let keywords = match i {
-        0 => "cpu ram painel dashboard",
-        1 => "espaco armazenamento storage",
+        0 => "cpu ram painel dashboard widget overlay",
+        1 => "espaco armazenamento storage extensao tipos alocado ntfs mft usn explorer",
         2 => "espaco monitor alerta historico",
+        43 => "limpar cache temporarios lixeira liberar espaco faxina",
         3 => "limpeza cache temporarios desenvolvimento",
-        4 => "pid exe assinatura arquivo em uso",
-        5 => "startup atalhos login",
+        4 => "pid exe assinatura arquivo em uso prioridade reiniciar aplicativo",
+        5 => "startup atalhos login registro run",
         6 => "treemap",
         7 => "duplicatas",
-        8 => "ssd hd nvme smart",
-        9 => "hardware bios programas drivers",
-        10 => "windows sfc dism historico",
-        11 => "internet wifi tcp udp",
-        12 => "velocidade desempenho",
-        16 => "temperatura gpu",
+        8 => "ssd hd nvme smart sata",
+        9 => "hardware bios programas drivers energia plano",
+        10 => "windows sfc dism historico dns trim desfragmentar componentes limpeza disco ponto restauracao",
+        11 => "internet wifi tcp udp ping conexao teste trafego historico",
+        12 => "velocidade desempenho gpu termico throttling",
+        16 => "temperatura gpu widget overlay",
         17 => "agendador servicos",
         18 => "transferencia",
         20 => "restauracao exclusao",
+        21 => "integridade transferencia storage manager verificar copia migracao cache previa",
+        PREFS => "tema cor idioma ingles english language texto widget ocultar modulo personalizar acessibilidade",
         _ => "",
     };
-    let key = format!("{} {keywords}", fold(MENU[i]));
+    let key = format!("{} {} {keywords}", fold(MENU[i]), fold(&i18n::tr(MENU[i])));
     fold(q).split_whitespace().all(|token| key.contains(token))
 }
 pub unsafe fn arrange(h: HWND) {
@@ -97,13 +163,17 @@ pub unsafe fn arrange(h: HWND) {
     let mut b = [0; 129];
     let n = GetWindowTextW(GetDlgItem(h, 70), b.as_mut_ptr(), 129);
     let q = String::from_utf16_lossy(&b[..n as usize]);
-    let step = ((area.bottom - 134) / 22).clamp(22, 36);
+    let hidden = prefs::get().hidden;
+    // A search always reaches every module, hidden or not.
+    let shown = |i: usize| matches_query(i, &q) && (!q.trim().is_empty() || !hidden.contains(&i));
+    let rows = ORDER.iter().filter(|i| shown(**i)).count().max(1) as i32;
+    let step = ((area.bottom - 138) / rows).clamp(20, 36);
     let mut row = 0;
     for i in ORDER {
         let c = GetDlgItem(h, 101 + i as i32);
-        if matches_query(i, &q) {
+        if shown(i) {
             let gap = if q.trim().is_empty() {
-                if row >= 17 {
+                if row >= 18 {
                     12
                 } else if row >= 9 {
                     6
@@ -136,6 +206,14 @@ extern "system" {
 pub unsafe fn shortcut(h: HWND, msg: &MSG) -> bool {
     if msg.message != WM_KEYDOWN {
         return false;
+    }
+    // The multiline report consumes Tab even though it is read-only.
+    if msg.wParam == 0x09 && msg.hwnd == GetDlgItem(h, 12) && GetKeyState(0x11) >= 0 {
+        let next = GetNextDlgTabItem(h, msg.hwnd, (GetKeyState(0x10) < 0) as i32);
+        if !next.is_null() && next != msg.hwnd {
+            SetFocus(next);
+            return true;
+        }
     }
     if msg.wParam == 0x1b && msg.hwnd == GetDlgItem(h, 70) {
         set(h, 70, "");

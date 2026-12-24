@@ -1,0 +1,1465 @@
+Visão geral	Overview
+Explorar pasta	Explore folder
+Registrar snapshot	Record snapshot
+Processos	Processes
+Inicialização	Startup
+Mapa de espaço	Space map
+Duplicados	Duplicates
+Saúde dos discos	Disk health
+Sistema	System
+Manutenção	Maintenance
+Rede	Network
+Verificar arquivo	Check file
+Isolar cache	Isolate cache
+Restaurar cache	Restore cache
+Sensores	Sensors
+Serviços e tarefas	Services and tasks
+Cópia verificada	Verified copy
+Buscar arquivos	Find files
+Quarentena	Quarantine
+Comparar pastas	Compare folders
+Prévia do lote	Batch preview
+Isolar lote	Isolate batch
+Desfazer lote	Undo batch
+Revisar exclusão	Review deletion
+Excluir item	Delete item
+Histórico	History
+Verificar SFC	Check SFC
+Verificar DISM	Check DISM
+Reparar SFC	Repair SFC
+Reparar DISM	Repair DISM
+Assinatura digital	Digital signature
+Arquivo em uso	File in use
+Revisar atalho	Review entry
+Aplicar alteração	Apply change
+Programas e drivers	Programs and drivers
+Caches extras	Extra caches
+Comparar discos	Compare disks
+Revisar aplicativo	Review application
+Solicitar saída	Request exit
+Conferir integridade	Check integrity
+Prévia de migração	Migration preview
+Limpeza	Cleaning
+Limpar componentes	Clean components
+Limpeza de Disco	Disk Cleanup
+Otimizar unidade C	Optimize drive C
+Limpar cache DNS	Clear DNS cache
+Limpar selecionados	Clean selected
+Detalhar espaço	Space details
+Abrir no Explorer	Open in Explorer
+Ler índice NTFS	Read NTFS index
+Reiniciar app	Restart app
+Prioridade baixa	Low priority
+Prioridade normal	Normal priority
+Prioridade alta	High priority
+Assinaturas	Signatures
+Criar ponto	Create point
+Restaurar sistema	Restore system
+Proteção do sistema	System protection
+Planos de energia	Power plans
+Aplicar plano	Apply plan
+Testar conexão	Test connection
+Tráfego por app	Traffic by app
+Histórico de rede	Network history
+Medir GPU	Measure GPU
+Limites térmicos	Thermal limits
+SMART completo	Full SMART
+Preferências	Preferences
+Idioma	Language
+Ocultar módulo	Hide module
+Mostrar todos	Show all
+Texto maior	Larger text
+Histórico local indisponível.	Local history unavailable.
+indisponível.	unavailable.
+linhas encontradas	lines found
+Origem	Source
+Destino	Destination
+Criar uma cópia com as permissões da pasta de destino? O original permanece intacto. Arquivos existentes não serão substituídos.	Create a copy with the permissions of the destination folder? The original stays intact. Existing files are not replaced.
+Prévia cancelada ou desatualizada. Execute a prévia novamente para recalcular.	Preview cancelled or out of date. Run the preview again to recalculate.
+Verificação cancelada ou desatualizada. Verifique novamente as duas pastas.	Check cancelled or out of date. Check both folders again.
+Comparação cancelada ou desatualizada. Compare novamente as duas pastas.	Comparison cancelled or out of date. Compare both folders again.
+Proteção ativa. Desmarque Bloquear alterações para esta operação.	Protection is on. Clear Lock changes for this operation.
+Falha ao reativar a proteção. Operação cancelada.	Could not turn the protection back on. Operation cancelled.
+Informe o caminho completo local da pasta ou do arquivo de cache.	Enter the full local path of the folder or cache file.
+Cole o caminho completo de um arquivo de origem.	Paste the full path of a source file.
+Novo arquivo	New file
+A cópia herdará as permissões do destino	The copy inherits the permissions of the destination
+Destino inválido.	Invalid destination.
+Analise novamente e marque pelo menos um grupo.	Analyze again and mark at least one group.
+Manutenção do Windows	Windows maintenance
+Revise novamente o PID do aplicativo.	Review the application PID again.
+Revise a entrada antes de confirmar.	Review the entry before confirming.
+Revise primeiro este item da quarentena. A prévia dura 60 segundos.	Review this quarantine item first. The preview lasts 60 seconds.
+Apagar definitivamente a cópia isolada de	Permanently delete the isolated copy of
+Esta ação não pode ser desfeita. O arquivo no caminho original será preservado.	This action cannot be undone. The file in the original path is preserved.
+Exclusão definitiva	Permanent deletion
+Nenhum lote desta sessão para restaurar.	No batch from this session to restore.
+Refaça a prévia do lote antes de confirmar.	Run the batch preview again before confirming.
+Marque pelo menos um item de uma prévia válida.	Mark at least one item of a valid preview.
+Continuar? A operação não libera espaço. Itens alterados ou em uso serão ignorados.	Continue? The operation does not free space. Changed or open items are skipped.
+A ação renomeia um arquivo no cache. O isolamento move o arquivo para a quarentena local. A restauração depende de o nome original continuar livre.	The action renames one file in the cache. Isolation moves the file to the local quarantine. Restoring requires the original name to remain free.
+Confirmar alteração	Confirm change
+Somente leitura. Mede o que pode ser removido, sem apagar nada.	Read only. Measures what can be removed, without deleting anything.
+Cancelar interrompe antes do próximo arquivo. O que já foi removido não volta.	Cancel stops before the next file. What was already removed does not come back.
+Somente leitura. Cache acima, pasta-base de destino abaixo.	Read only. Cache above, destination base folder below.
+Origem acima, destino abaixo. Integridade lê até 128 MiB por lado.	Source above, destination below. Integrity reads up to 128 MiB per side.
+Marque os números desejados, desbloqueie as alterações e escolha Isolar lote.	Mark the numbers you want, unlock changes and choose Isolate batch.
+Desfazer lote restaura o último lote desta sessão. Itens anteriores ficam em Quarentena.	Undo batch restores the last batch of this session. Earlier items stay in Quarantine.
+Exemplo de busca por nome, MiB e idade	Example of search by name, MiB and age
+Cole o caminho original. Revise um item antes de autorizar a exclusão.	Paste the original path. Review an item before authorizing its deletion.
+Informe o caminho original do arquivo. Verifique antes de isolar.	Enter the original path of the file. Check it before isolating.
+Para comparar, informe duas pastas locais. Teste temporário de 8 MiB por pasta.	To compare, enter two local folders. Temporary test of 8 MiB per folder.
+? mostra ajuda	? shows help
+Ao vivo atualiza apenas esta tela. CSV e JSON exportam as linhas filtradas.	Live updates only this screen. CSV and JSON export the filtered lines.
+Repita na mesma pasta para comparar. Histórico salvo em LocalAppData.	Repeat in the same folder to compare. History saved in LocalAppData.
+Conta o espaço alocado e cada arquivo com vários nomes uma única vez.	Counts allocated space, and each file with several names only once.
+Confirme a permissão de administrador. O auxiliar só lê e encerra ao terminar.	Confirm the administrator permission. The helper only reads and exits when done.
+Servidor ou IP no campo ao lado dos botões, com porta opcional.	Server or IP in the field beside the buttons, with an optional port.
+O número do plano vai no campo ao lado dos botões.	The plan number goes in the field beside the buttons.
+As escolhas ficam salvas neste computador.	Your choices are saved on this computer.
+CSV e JSON exportam as linhas do relatório.	CSV and JSON export the lines of the report.
+Aguarde…	Please wait…
+Aguardando o Windows. Confira a solicitação de administrador e a janela do utilitário.	Waiting for Windows. Check the administrator request and the tool window.
+Histórico não atualizado.	History not updated.
+PASTA LOCAL	LOCAL FOLDER
+ARQUIVO DE CACHE	CACHE FILE
+Pasta…	Folder…
+Ao vivo	Live
+Os relatórios ficam neste computador.	Reports stay on this computer.
+Bloquear alterações	Lock changes
+Cancelar	Cancel
+Monitorar	Monitor
+Buscar	Find
+Comparar	Compare
+Integridade	Integrity
+Prévia cache	Cache preview
+FILTRAR LINHAS	FILTER LINES
+Zerar amostras	Reset samples
+INTERVALO	INTERVAL
+Alertas	Alerts
+menos de 10% livre ou queda de 2 GiB em até 24 h	less than 10% free or a drop of 2 GiB within 24 h
+PID OU CAMINHO COMPLETO DE UM ARQUIVO LOCAL	PID OR FULL PATH OF A LOCAL FILE
+NOME DO ATALHO .LNK OU DA ENTRADA DO REGISTRO	.LNK SHORTCUT OR REGISTRY ENTRY NAME
+Tema	Theme
+Nenhum resultado	No results
+Medir A/B	Measure A/B
+Analisar	Analyze
+Intervalo de	Interval of
+segundos. Ative Ao vivo para atualizar.	seconds. Turn on Live to refresh.
+Caminho alterado. Monitoramento desligado.	Path changed. Monitoring turned off.
+Escolha uma pasta local	Choose a local folder
+Aguarde a conclusão da operação antes de fechar.	Wait for the operation to finish before closing.
+Filtro: .ext ou nome	Filter: .ext or name
+Número do plano	Plan number
+Servidor ou IP	Server or IP
+Nome do módulo	Module name
+Informe o número de um plano que não esteja ativo.	Enter the number of a plan that is not active.
+Widget aberto. Arraste para mover, botão direito para fechar.	Widget open. Drag to move, right click to close.
+Widget fechado.	Widget closed.
+Digite o nome de um módulo do menu. Visão geral e Preferências ficam sempre visíveis.	Type the name of a menu module. Overview and Preferences always stay visible.
+Vale só nesta sessão. Não foi possível salvar	Valid only in this session. Could not save
+não	no
+PREFERÊNCIAS	PREFERENCES
+Cor de destaque	Accent colour
+de 4	of 4
+Texto maior nos relatórios	Larger text in reports
+Widget ao abrir	Widget at start
+Grupos de limpeza lembrados	Remembered cleaning groups
+Tema e Cor ficam no rodapé do menu. O alto contraste do Windows é seguido automaticamente.	Theme and Colour are at the bottom of the menu. Windows high contrast is followed automatically.
+Ocultar módulo alterna a visibilidade. A busca encontra também os módulos ocultos.	Hide module toggles its visibility. The search also finds hidden modules.
+MÓDULOS	MODULES
+padrão	default
+visível	visible
+Fechar e reabrir apps	Close and reopen apps
+processos não verificados	processes not checked
+Shaders de navegadores e apps	Browser and app shaders
+recompilados no próximo uso	recompiled on next use
+Shaders de jogos (NVIDIA, AMD, DirectX	Game shaders (NVIDIA, AMD, DirectX
+jogos podem engasgar até recompilar	games may stutter until recompiled
+Temporários antigos	Old temporary files
+somente nomes temporários no primeiro nível	only temporary names at the first level
+Teams clássico	Teams classic
+Código compilado de editores	Compiled editor code
+CachedData de VS Code e Cursor	CachedData of VS Code and Cursor
+Logs antigos do Roblox	Old Roblox logs
+úteis para suporte	useful for support
+Logs antigos da Epic Games	Old Epic Games logs
+Despejos de falhas de apps	App crash dumps
+úteis para investigar travamentos	useful to investigate crashes
+Temporários do Windows	Windows temporary files
+Cache do Windows Update	Windows Update cache
+baixado de novo se necessário	downloaded again if needed
+Otimização de Entrega	Delivery Optimization
+cópias de atualizações compartilhadas	shared copies of updates
+Relatórios de erro do Windows	Windows error reports
+Despejos de tela azul	Blue screen dumps
+úteis para investigar falhas	useful to investigate failures
+não recomendado, programas abrem mais devagar por dias	not recommended, programs open more slowly for days
+Componentes substituídos (DISM	Superseded components (DISM
+5 a 15 minutos, sem reversão	5 to 15 minutes, cannot be undone
+Cache DNS	DNS cache
+nenhum arquivo removido	no file removed
+Otimizar unidade do sistema	Optimize the system drive
+TRIM ou desfragmentação, por último	TRIM or defragmentation, runs last
+identidade indisponível	identity unavailable
+arquivo com vários vínculos	file with several links
+protegido por exclusão	protected by an exclusion
+já não existe	no longer exists
+em uso	in use
+acesso negado	access denied
+alterado após a prévia	changed after the preview
+caminho redirecionado	redirected path
+fora dos critérios	outside the criteria
+remoção recusada pelo Windows	removal refused by Windows
+AppData local indisponível ou redirecionado. Nenhuma limpeza foi preparada.	Local AppData unavailable or redirected. No cleaning was prepared.
+Análise bloqueada. Confira %LOCALAPPDATA%/Optimize4/exclusions.txt.	Analysis blocked. Check %LOCALAPPDATA%/Optimize4/exclusions.txt.
+Análise cancelada. Nada foi removido.	Analysis cancelled. Nothing was removed.
+Lixeira	Recycle Bin
+todas as unidades	all drives
+Nada para limpar com os critérios atuais.	Nothing to clean with the current criteria.
+entradas inacessíveis ou protegidas.	inaccessible or protected entries.
+PRÉVIA	PREVIEW
+nada foi removido	nothing was removed
+Marque os grupos, desmarque Bloquear alterações e escolha Limpar selecionados.	Mark the groups, clear Lock changes and choose Clean selected.
+A remoção é definitiva e libera espaço. Para guardar uma cópia reversível, use a quarentena em Smart Cleaner.	Removal is permanent and frees space. To keep a reversible copy, use the quarantine in Smart Cleaner.
+sem alterações há	unchanged for
+dias ou mais	days or more
+limite por análise atingido	limit per analysis reached
+GRUPOS DO SISTEMA	SYSTEM GROUPS
+pedem permissão de administrador uma vez	ask for administrator permission once
+Medidos de novo na execução. O tamanho aparece antes disso só onde o Windows permite a leitura.	Measured again when they run. A size appears before that only where Windows allows reading.
+Entradas inacessíveis ou protegidas	Inaccessible or protected entries
+Exclusões: %LOCALAPPDATA%/Optimize4/exclusions.txt	Exclusions: %LOCALAPPDATA%/Optimize4/exclusions.txt
+um caminho por linha.	one path per line.
+Preservados: cookies, sessões, senhas, históricos, favoritos, tokens e arquivos recentes. A prévia vale por 10 minutos.	Preserved: cookies, sessions, passwords, histories, favourites, tokens and recent files. The preview is valid for 10 minutes.
+a medir	to measure
+será ignorado	will be skipped
+não pode ser desfeito	cannot be undone
+Analise para montar a lista.	Analyze to build the list.
+Nenhum grupo marcado.	No group marked.
+Marcado	Marked
+Grupos	Groups
+Apagar definitivamente até	Permanently delete up to
+O Windows pedirá permissão de administrador uma vez para os grupos do sistema.	Windows will ask for administrator permission once for the system groups.
+A Lixeira de todas as unidades será esvaziada.	The Recycle Bin of every drive will be emptied.
+Serão fechados normalmente e reabertos	These will be closed normally and reopened
+Salve seu trabalho antes.	Save your work first.
+Abertos sem fechamento automático, serão ignorados	Open without automatic closing, will be skipped
+Esta ação não pode ser desfeita. Aplicativos abertos, arquivos em uso ou alterados após a prévia serão ignorados.	This action cannot be undone. Open applications and files in use or changed after the preview are skipped.
+Recusado: a prévia expirou. Analise novamente.	Refused: the preview expired. Analyze again.
+Recusado: lista de exclusões inválida.	Refused: invalid exclusion list.
+Recusado: nenhum grupo marcado.	Refused: no group marked.
+grupos do sistema não concluídos	system groups not completed
+Pastas do sistema indisponíveis ou lista de exclusões inválida. Nada foi removido.	System folders unavailable or invalid exclusion list. Nothing was removed.
+Cancelar interrompe antes da próxima etapa.	Cancel stops before the next step.
+Sem acesso ou protegidos	No access or protected
+concluído	completed
+concluído, com reinicialização pendente. O Optimize não reinicia o computador	completed, with a restart pending. Optimize does not restart the computer
+o Windows retornou o código	Windows returned the code
+não iniciado	not started
+variação do espaço livre	change in free space
+recusado pelo Windows	refused by Windows
+Lixeira alterada após a prévia	Recycle Bin changed after the preview
+Ignorado	Skipped
+Espaço que estes itens ocupavam em disco	Space that these items used on disk
+tamanho lógico	logical size
+Limpeza cancelada no meio	Cleaning cancelled halfway
+Limpeza concluída	Cleaning completed
+Espaço livre na unidade	Free space on the drive
+inclui a atividade de outros programas	includes the activity of other programs
+Espaço livre da unidade indisponível para comparação.	Free space of the drive unavailable for comparison.
+Itens ignorados	Items skipped
+selecione uma unidade local, sem caminhos UNC ou de rede	select a local drive, without UNC or network paths
+pasta inválida ou redirecionada	invalid or redirected folder
+REVISÃO	REVIEW
+pelo menos	at least
+dias sem modificação	days without changes
+A data de modificação não informa o último uso nem comprova abandono. Confira antes de remover qualquer item.	The change date does not tell the last use nor prove abandonment. Check before removing any item.
+SUBPASTAS PARA REVISÃO	SUBFOLDERS TO REVIEW
+Análise incompleta. Não foi possível avaliar a inatividade das pastas.	Incomplete analysis. Could not assess the inactivity of the folders.
+Limite de 4.096 grupos atingido. A seleção pode estar incompleta.	Limit of 4,096 groups reached. The selection may be incomplete.
+Nenhuma candidata encontrada.	No candidate found.
+MAIORES ARQUIVOS SEM MODIFICAÇÕES RECENTES	LARGEST FILES WITHOUT RECENT CHANGES
+a partir de 100 MiB	from 100 MiB
+Nenhum arquivo encontrado com esses critérios.	No file found with these criteria.
+Exemplo: ext:zip min:100 max:500 dias:30	Example: ext:zip min:100 max:500 dias:30
+Digite parte do nome, extensão exata (ext:), intervalo inclusivo em MiB (min: e max:) ou dias desde a última modificação (dias:). Use ultimas:24 para as últimas 24 horas. Combine os filtros em qualquer ordem.	Type part of the name, an exact extension (ext:), an inclusive range in MiB (min: and max:) or days since the last change (dias:). Use ultimas:24 for the last 24 hours. Combine the filters in any order.
+Pasta indisponível	Folder unavailable
+Pesquisa cancelada.	Search cancelled.
+Pesquisa parcial. Limite atingido. Refine os filtros ou selecione uma subpasta.	Partial search. Limit reached. Refine the filters or select a subfolder.
+histórico inválido ou grande demais	invalid or too large history
+Estável em	Stable at
+Antes	Before
+Agora	Now
+mín.	min.
+máx.	max.
+VARIAÇÃO DESDE A ÚLTIMA ANÁLISE COMPLETA	CHANGE SINCE THE LAST FULL ANALYSIS
+Espaço livre da unidade	Free space of the drive
+Tamanho total da pasta	Total folder size
+Variação da pasta indisponível por falhas de acesso.	Folder change unavailable because of access failures.
+Saldo recente indisponível. São necessárias duas medições ordenadas nas últimas 24 h.	Recent balance unavailable. Two ordered measurements within the last 24 h are needed.
+Há lacunas acima de 3 h.	There are gaps above 3 h.
+Saldo de espaço livre em	Balance of free space in
+menos de 1 s	less than 1 s
+Há lacuna ou inconsistência nas amostras. A queda só foi medida entre os extremos.	There is a gap or inconsistency in the samples. The drop was only measured between the ends.
+ALERTA	ALERT
+O espaço livre da unidade caiu	The free space of the drive fell
+A causa ainda é desconhecida.	The cause is still unknown.
+Disponível na unidade	Available on the drive
+menos de 10% disponível	less than 10% available
+Histórico parcial inválido. Arquivo preservado, usando apenas análises completas.	Invalid partial history. File preserved, using only full analyses.
+Datas fora de ordem. Verifique o relógio do Windows. Histórico preservado e projeção suspensa.	Dates out of order. Check the Windows clock. History preserved and projection suspended.
+Intervalo desde a última leitura salva	Interval since the last saved reading
+Lacuna de amostragem acima de 3 h. Não há medições intermediárias.	Sampling gap above 3 h. There are no measurements in between.
+RESUMO DO INCIDENTE	INCIDENT SUMMARY
+intervalo de	interval of
+s entre análises completas	s between full analyses
+Processo não identificado. A variação da unidade inclui outros caminhos.	Process not identified. The change of the drive includes other paths.
+Análise parcial. A referência de pastas não será alterada.	Partial analysis. The folder reference will not be changed.
+CRESCIMENTO DESDE A ÚLTIMA ANÁLISE	GROWTH SINCE THE LAST ANALYSIS
+Sem aumento detectado.	No increase detected.
+REDUÇÕES DESDE A ÚLTIMA ANÁLISE	REDUCTIONS SINCE THE LAST ANALYSIS
+Primeira análise desta pasta. Repita para comparar.	First analysis of this folder. Repeat to compare.
+Possível recriação (data de criação mudou	Possible re-creation (creation date changed
+ARQUIVOS QUE CRESCERAM	FILES THAT GREW
+entre os dez maiores das duas análises, mesmo caminho e data de criação	among the ten largest of both analyses, same path and creation date
+ESPAÇO LIVRE	FREE SPACE
+última medição de cada hora com análise	last measurement of each hour with an analysis
+há	for
+Maior queda entre medições da unidade	Largest drop between measurements of the drive
+min, entre	min, between
+min atrás.	min ago.
+Projeção considera somente a série após a última lacuna superior a 3 h.	The projection only considers the series after the last gap above 3 h.
+Consumo líquido estimado	Estimated net consumption
+dia, com	day, with
+medições em	measurements in
+Se a tendência da unidade continuar, o espaço pode acabar em aproximadamente	If the trend of the drive continues, space may run out in approximately
+A projeção requer queda persistente e medições em pelo menos 3 horas distintas ao longo de 24 h ou mais.	The projection requires a persistent drop and measurements in at least 3 distinct hours over 24 h or more.
+Somente o espaço livre foi salvo. Última análise completa preservada.	Only the free space was saved. Last full analysis preserved.
+Não foi possível analisar	Could not analyze
+Análise cancelada. Histórico preservado.	Analysis cancelled. History preserved.
+arquivos (tamanho lógico	files (logical size
+inacessíveis	inaccessible
+links ou pontos de nova análise ignorados	links or reparse points ignored
+Análise parcial. O total inclui somente arquivos acessíveis.	Partial analysis. The total only includes accessible files.
+OCUPAÇÃO	USAGE
+ponto indica arquivos na raiz	a dot means files in the root
+Outros grupos	Other groups
+MAIORES ARQUIVOS	LARGEST FILES
+Informe dois caminhos locais completos e clique em Comparar.	Enter two full local paths and click Compare.
+Comparação cancelada.	Comparison cancelled.
+Pasta A indisponível	Folder A unavailable
+Pasta B indisponível	Folder B unavailable
+COMPARAÇÃO	COMPARISON
+tamanho lógico dos arquivos acessíveis	logical size of the accessible files
+indisponível	unavailable
+livre na unidade	free on the drive
+links ignorados	links ignored
+Comparação parcial. Falhas de acesso podem alterar as diferenças.	Partial comparison. Access failures may change the differences.
+Diferença total (B − A	Total difference (B − A
+Sem diferenças de tamanho por grupo. O conteúdo dos arquivos não foi comparado.	No size differences by group. File contents were not compared.
+diferenças por nome exato de subpasta	differences by exact subfolder name
+Histórico não salvo	History not saved
+Detalhe do histórico não salvo	History detail not saved
+Análise parcial. Falhas de acesso podem distorcer comparações.	Partial analysis. Access failures may distort comparisons.
+MAIORES PASTAS	LARGEST FOLDERS
+Sem medições horárias.	No hourly measurements.
+Cobertura horária indisponível. Horários repetidos ou fora de ordem.	Hourly coverage unavailable. Repeated or unordered times.
+Histórico retido	History kept
+faixas horárias com medição. Sem dados em	hours with a measurement. No data in
+Maior intervalo entre registros retidos	Largest interval between kept records
+Datas fora de ordem	Dates out of order
+TRAJETÓRIA	TRAJECTORY
+última medição de cada dia, até	last measurement of each day, up to
+Só há medições de um dia. A comparação começa no próximo.	There are measurements of a single day only. The comparison starts on the next one.
+com medição	with a measurement
+esta pasta	this folder
+Maior queda entre dias medidos	Largest drop between measured days
+da variação de	of the change of
+ARQUIVOS NOVOS OU ALTERADOS DESDE A ÚLTIMA ANÁLISE	FILES NEW OR CHANGED SINCE THE LAST ANALYSIS
+pelas datas registradas	by the recorded dates
+Nenhum arquivo com data posterior.	No file with a later date.
+no total. O tamanho mostrado é o atual, não o quanto cresceu.	in total. The size shown is the current one, not how much it grew.
+variação	variation
+novo neste local	new in this place
+alterado, tamanho anterior não registrado	changed, previous size not recorded
+está aberto agora por	is open now by
+Processos ainda ativos que mais gravaram desde a última análise, em qualquer disco, rede ou dispositivo	Processes still active that wrote the most since the last analysis, on any disk, network or device
+INDÍCIOS DE PROCESSO	PROCESS EVIDENCE
+não provam quem ocupou o espaço	they do not prove who used the space
+Processos já encerrados ou sem acesso não aparecem.	Processes already closed or without access do not appear.
+HISTÓRICO DO MONITOR	MONITOR HISTORY
+Histórico detalhado inválido. Arquivo preservado.	Invalid detailed history. File preserved.
+COMPARAÇÃO DO QUE É ACESSÍVEL	COMPARISON OF WHAT IS ACCESSIBLE
+pasta(s) sem leitura	folder(s) not read
+com acesso diferente da análise anterior	with different access from the previous analysis
+ONDE CRESCEU	WHERE IT GREW
+caminho que concentra o aumento	path that concentrates the increase
+ONDE DIMINUIU	WHERE IT SHRANK
+caminho que concentra a redução	path that concentrates the reduction
+Pastas que tinham até	Folders that had up to
+podem aparecer com aumento menor que o real.	may appear with a smaller increase than the real one.
+O detalhe por caminho e por arquivo começa na próxima análise.	The detail by path and by file starts in the next analysis.
+ARQUIVOS ABERTOS	OPEN FILES
+com tamanho desatualizado na listagem do Windows	with an outdated size in the Windows listing
+acrescentados às somas	added to the sums
+Trajetória preservada. O relógio do Windows voltou no tempo.	Trajectory preserved. The Windows clock went back in time.
+Indisponível. Escolha um aplicativo comum da sua sessão, sem elevação e com uma única janela principal visível.	Unavailable. Choose an ordinary application of your session, not elevated and with a single visible main window.
+Reiniciar este aplicativo?	Restart this application?
+O Optimize pede o fechamento normal e abre o mesmo executável depois da saída. Se o aplicativo não fechar em 12 segundos, nada é forçado nem reaberto. Argumentos da abertura original não são repetidos. Salve seu trabalho.	Optimize asks for a normal close and opens the same executable after it exits. If the application does not close within 12 seconds, nothing is forced or reopened. Arguments of the original start are not repeated. Save your work.
+Recusado	Refused
+Falha	Failure
+Aplicativo encerrado normalmente	Application closed normally
+Baixa	Low
+Abaixo do normal	Below normal
+Acima do normal	Above normal
+Alta	High
+Tempo real	Realtime
+Informe o PID de um aplicativo comum da sua sessão, sem elevação. Processos do Windows não são alterados.	Enter the PID of an ordinary application of your session, not elevated. Windows processes are not changed.
+Alterar a prioridade deste processo?	Change the priority of this process?
+Vale até o processo encerrar. Para desfazer, aplique a prioridade anterior.	Valid until the process ends. To undo, apply the previous priority.
+Recusado: o processo mudou após a confirmação.	Refused: the process changed after the confirmation.
+Falha: o Windows recusou a alteração.	Failure: Windows refused the change.
+Prioridade alterada	Priority changed
+A mudança não persiste após o encerramento. O ganho depende da carga do sistema.	The change does not persist after the process ends. The gain depends on the system load.
+Salve o trabalho antes de solicitar o fechamento. A seleção vale por dois minutos.	Save your work before requesting the close. The selection is valid for two minutes.
+Solicitar o fechamento deste aplicativo?	Request the close of this application?
+Salve seu trabalho. O aplicativo pode fechar sem perguntar ou ignorar o pedido.	Save your work. The application may close without asking or ignore the request.
+Seleção expirada ou alterada. Confira o PID novamente.	Selection expired or changed. Check the PID again.
+O Windows recusou o pedido.	Windows refused the request.
+Pedido enviado ao PID	Request sent to PID
+O aplicativo decide se fecha. Atualize a lista para conferir.	The application decides whether to close. Refresh the list to check.
+mudou após a confirmação, não foi fechado	changed after the confirmation, was not closed
+pedido de fechamento recusado	close request refused
+não encerrou normalmente em 12 s, segue aberto	did not exit normally within 12 s, still open
+ainda ativo. Restaure a janela manualmente se necessário.	still active. Restore the window manually if needed.
+já aberto ou não verificado. Nenhuma nova instância iniciada.	already open or not checked. No new instance started.
+reabertura solicitada. Confira a janela.	reopening requested. Check the window.
+não foi possível reabrir. Abra manualmente.	could not reopen. Open it manually.
+Histórico indisponível ou pasta insegura.	History unavailable or unsafe folder.
+Nenhuma operação registrada.	No operation recorded.
+Nome de operação inválido.	Invalid operation name.
+com ressalvas	with remarks
+código não zero	non-zero code
+Não iniciado	Not started
+Cópia não concluída	Copy not completed
+Erro	Error
+Falha de gravação.	Write failure.
+Histórico cheio e o registro mais antigo não pôde ser removido.	History full and the oldest record could not be removed.
+Histórico local	Local history
+Ao atingir o limite, os snapshots mais antigos saem primeiro.	When the limit is reached, the oldest snapshots leave first.
+Sem caminhos ou conteúdo dos relatórios. Horários UTC.	No paths or report contents. UTC times.
+SERVIÇOS	SERVICES
+Nome, executável, inicialização e estado	Name, executable, start mode and state
+automático	automatic
+Consulta de serviços indisponível ou parcial.	Service query unavailable or partial.
+TAREFAS AGENDADAS	SCHEDULED TASKS
+Nome, executável e estado	Name, executable and state
+Consulta de tarefas indisponível ou parcial.	Task query unavailable or partial.
+Exibidos	Shown
+serviços visíveis.	visible services.
+Exibidas	Shown
+tarefas visíveis.	visible tasks.
+Possíveis atualizadores são identificados pelo nome, sem verificar atividade.	Possible updaters are identified by name, without checking their activity.
+— indica executável indisponível ou ação indireta.	— means executable unavailable or indirect action.
+Benchmark cancelado. Resultados parciais descartados.	Benchmark cancelled. Partial results discarded.
+TEMP não é local	TEMP is not local
+TEMP requer uma unidade fixa local	TEMP requires a fixed local drive
+TEMP redirecionado ou inválido	TEMP redirected or invalid
+menos de 256 MiB livres	less than 256 MiB free
+latência elevada	high latency
+conteúdo divergente	different content
+dados insuficientes	insufficient data
+gravação lenta	slow write
+leitura lenta	slow read
+conteúdo divergente na releitura	different content on reread
+Benchmark já em andamento.	Benchmark already running.
+BENCHMARK RÁPIDO	QUICK BENCHMARK
+Comparação local	Local comparison
+Disco indisponível	Disk unavailable
+xorshift64 em uma thread	xorshift64 on one thread
+milhões de iterações/s	million iterations/s
+Memória	Memory
+cópia de blocos de 8 MiB	copy of 8 MiB blocks
+Gravação com sincronização	Write with synchronization
+Releitura com cache	Cached reread
+Latência com cache	Cached latency
+mediana de 129 leituras aleatórias de 4 KiB, incluindo busca (menor é melhor	median of 129 random 4 KiB reads, including seek (lower is better
+vs. anterior	vs. previous
+HISTÓRICO DA SESSÃO	SESSION HISTORY
+Até 10 medições recentes	Up to 10 recent measurements
+CPU (M/s)  |  RAM, gravação e leitura (MiB/s)  |  Latência (µs	CPU (M/s)  |  RAM, write and read (MiB/s)  |  Latency (µs
+Pasta temporária	Temporary folder
+Arquivo de teste de 8 MiB com remoção automática ao fechar.	8 MiB test file, removed automatically when closed.
+Execute novamente para comparar nesta sessão. A carga do sistema e os caches da CPU e do Windows afetam os resultados. A releitura pode vir da RAM. Este teste não mede a velocidade física isolada do disco.	Run again to compare in this session. The system load and the CPU and Windows caches affect the results. The reread may come from RAM. This test does not measure the isolated physical speed of the disk.
+tarefa não autorizada	task not authorized
+O auxiliar não respondeu.	The helper did not answer.
+Resposta recusada: processo inesperado.	Answer refused: unexpected process.
+Resposta acima do limite.	Answer above the limit.
+O auxiliar encerrou antes de concluir. Resultado parcial	The helper ended before finishing. Partial result
+Recusado: tarefa não autorizada.	Refused: task not authorized.
+Cancelado: a permissão de administrador não foi concedida.	Cancelled: the administrator permission was not granted.
+Não iniciado: o Windows retornou o código	Not started: Windows returned the code
+MEMÓRIA	MEMORY
+Mín	Min
+Média	Average
+Máx	Max
+Prévia	Preview
+somente leitura	read only
+Tamanho lógico por idade de modificação. Espaço recuperável não garantido.	Logical size by change age. Recoverable space not guaranteed.
+um caminho completo por linha.	one full path per line.
+Nenhum cache antigo identificado nos caminhos verificados.	No old cache identified in the checked paths.
+ACIMA DE 1 GiB	ABOVE 1 GiB
+médio	medium
+Pacotes podem ser necessários offline. Shaders exigem recompilação.	Packages may be needed offline. Shaders need recompilation.
+Erros e entradas bloqueadas detectados	Errors and blocked entries detected
+Candidatos à prévia de isolamento	Candidates for the isolation preview
+7+ dias	7+ days
+até 12	up to 12
+sujeitos à validação	subject to validation
+Nenhum candidato encontrado.	No candidate found.
+Possíveis instaladores antigos	Possible old installers
+90+ dias	90+ days
+apenas inventário	inventory only
+Perfil indisponível.	Profile unavailable.
+Pasta ignorada ou indisponível.	Folder ignored or unavailable.
+Pasta inacessível.	Folder inaccessible.
+até 12 maiores	up to 12 largest
+Caches de desenvolvimento	Development caches
+até 10 maiores pastas	up to 10 largest folders
+Tamanho lógico atual dos arquivos acessíveis após filtros, incluindo recentes. Sem histórico comparável.	Current logical size of the accessible files after filters, including recent ones. No comparable history.
+Nenhum cache mensurável.	No measurable cache.
+Regras personalizadas	Custom rules
+sem isolamento	no isolation
+Use 1 a 3 pastas antes de Cache, Code Cache, GPUCache, DawnGraphiteCache ou DawnWebGPUCache. Letras sem acentos, dígitos, espaço, hífen e sublinhado.	Use 1 to 3 folders before Cache, Code Cache, GPUCache, DawnGraphiteCache or DawnWebGPUCache. Unaccented letters, digits, space, hyphen and underscore.
+Somente arquivos de cache Chromium de 2 dias ou mais.	Only Chromium cache files of 2 days or more.
+AppData local indisponível ou redirecionado.	Local AppData unavailable or redirected.
+Configuração ou exclusões inválidas. Análise bloqueada.	Invalid configuration or exclusions. Analysis blocked.
+Linha	Line
+inválida ou duplicada. Análise bloqueada.	invalid or duplicated. Analysis blocked.
+Nenhuma regra definida.	No rule defined.
+ignorada, protegida ou indisponível	ignored, protected or unavailable
+SAÚDE DAS UNIDADES	DRIVE HEALTH
+Dados fornecidos pelo Windows	Data provided by Windows
+Tipo	Type
+Estado	State
+Verifique seus backups e a unidade.	Check your backups and the drive.
+Temperatura (°C	Temperature (°C
+Desgaste informado	Reported wear
+Horas de operação	Power-on hours
+Erros de leitura não corrigidos	Uncorrected read errors
+Erros de escrita não corrigidos	Uncorrected write errors
+Contadores de confiabilidade indisponíveis para esta unidade.	Reliability counters unavailable for this drive.
+Contadores indisponíveis. Inventário alternativo via WMI	Counters unavailable. Alternative inventory through WMI
+Estado WMI	WMI state
+O Windows não disponibilizou o inventário de discos.	Windows did not provide the disk inventory.
+PREVISÃO SMART	SMART PREDICTION
+Dependente do driver	Depends on the driver
+previsão indisponível	prediction unavailable
+ALERTA DE FALHA	FAILURE ALERT
+Verifique seus backups.	Check your backups.
+sem alerta do driver	no driver alert
+Previsão indisponível. O driver ou as permissões podem limitar a leitura.	Prediction unavailable. The driver or the permissions may limit the reading.
+Valores ausentes ou zerados podem indicar sensores sem suporte.	Missing or zero values may mean unsupported sensors.
+Disco	Disk
+SISTEMA	SYSTEM
+Versão do Windows indisponível.	Windows version unavailable.
+Processador	Processor
+Núcleos físicos / lógicos	Physical / logical cores
+Processador indisponível.	Processor unavailable.
+Placa-mãe	Motherboard
+Placa-mãe e BIOS indisponíveis.	Motherboard and BIOS unavailable.
+Inicialização BIOS	BIOS boot
+Inicialização UEFI	UEFI boot
+Tipo de firmware indisponível.	Firmware type unavailable.
+VÍDEO E DRIVERS	VIDEO AND DRIVERS
+Modo de vídeo	Video mode
+Atualização (Hz	Refresh (Hz
+Dados de vídeo indisponíveis.	Video data unavailable.
+MONITORES ATIVOS	ACTIVE MONITORS
+Modelos dos monitores indisponíveis.	Monitor models unavailable.
+MEMÓRIA INSTALADA	INSTALLED MEMORY
+tipo não identificado	unidentified type
+Velocidade configurada (MHz segundo WMI	Configured speed (MHz according to WMI
+Módulos indisponíveis.	Modules unavailable.
+Nenhuma entrada retornada.	No entry returned.
+Consulta de dispositivos indisponível.	Device query unavailable.
+PROGRAMAS	PROGRAMS
+Registro de desinstalação	Uninstall registry
+Nenhum programa visível nesta consulta.	No program visible in this query.
+DISPOSITIVOS	DEVICES
+Até 40 entradas presentes	Up to 40 present entries
+Exibindo 250 de	Showing 250 of
+Somente leitura	Read only
+Serviços sob demanda podem ficar parados normalmente.	On-demand services may normally be stopped.
+Componentes	Components
+reinicialização pendente	restart pending
+sem sinal de reinicialização pendente	no sign of a pending restart
+Há operações de arquivo agendadas para a próxima inicialização.	There are file operations scheduled for the next start.
+Nenhuma operação de arquivo pendente no Session Manager.	No pending file operation in the Session Manager.
+Fila de operações de arquivo indisponível.	File operation queue unavailable.
+Nenhuma ocorrência encontrada.	No occurrence found.
+Não foi possível consultar o registro de eventos.	Could not query the event log.
+EVENTOS DO WINDOWS UPDATE	WINDOWS UPDATE EVENTS
+Últimos 30 dias	Last 30 days
+Amostra de até 12 eventos de instalação. ID 19 indica instalação concluída e ID 20 indica falha de instalação.	Sample of up to 12 installation events. ID 19 means installation completed and ID 20 means installation failure.
+ERROS E EVENTOS CRÍTICOS	ERRORS AND CRITICAL EVENTS
+Sistema, últimos 7 dias	System, last 7 days
+DESLIGAMENTOS INESPERADOS	UNEXPECTED SHUTDOWNS
+Os registros 41 e 6008 podem corresponder ao mesmo incidente.	Records 41 and 6008 may refer to the same incident.
+O registro mais recente aparece primeiro. A hora é a de registro do evento.	The most recent record appears first. The time is when the event was recorded.
+ARQUIVOS DE FALHA	CRASH FILES
+Metadados dos locais padrão	Metadata of the default locations
+MEMORY.DMP ausente.	MEMORY.DMP missing.
+MEMORY.DMP inacessível.	MEMORY.DMP inaccessible.
+Nenhum minidump encontrado.	No minidump found.
+Listagem limitada a 12 minidumps.	List limited to 12 minidumps.
+Pasta Minidump ausente.	Minidump folder missing.
+Pasta Minidump inacessível ou redirecionada.	Minidump folder inaccessible or redirected.
+SISTEMAS DE ARQUIVOS	FILE SYSTEMS
+Nenhuma unidade fixa retornada.	No fixed drive returned.
+indicador indisponível	indicator unavailable
+verificação indicada pelo Windows	check requested by Windows
+sem sinalização de verificação	no check requested
+Falha ao consultar volumes.	Could not query the volumes.
+O indicador não comprova integridade. Nenhuma verificação ou correção foi iniciada.	The indicator does not prove integrity. No check or fix was started.
+PLANO DE ENERGIA	POWER PLAN
+Equilibrado	Balanced
+Alto desempenho	High performance
+Economia de energia	Power saver
+Plano ativo	Active plan
+Plano ativo indisponível.	Active plan unavailable.
+PONTOS DE RESTAURAÇÃO	RESTORE POINTS
+Até 5 recentes	Up to 5 recent
+Nenhum ponto retornado pelo Windows.	No point returned by Windows.
+Política do sistema de arquivos	File system policy
+notificações habilitadas	notifications enabled
+notificações desabilitadas	notifications disabled
+A política não confirma suporte físico da unidade.	The policy does not confirm physical support of the drive.
+Política de TRIM indisponível.	TRIM policy unavailable.
+Ponto	Point
+Windows não localizado.	Windows not found.
+Windows PowerShell indisponível.	Windows PowerShell unavailable.
+O Windows não concluiu a consulta.	Windows did not complete the query.
+Tempo limite da consulta atingido.	Query time limit reached.
+Falha ao ler resposta.	Could not read the answer.
+Relatório muito extenso.	Report too long.
+Sem resposta do Windows.	No answer from Windows.
+Resumo de instalações indisponível.	Installation summary unavailable.
+Eventos na amostra	Events in the sample
+Falhas consecutivas mais recentes	Most recent consecutive failures
+Confira o histórico do Windows Update. Os eventos podem envolver atualizações diferentes.	Check the Windows Update history. The events may involve different updates.
+PRÉVIAS	PREVIEWS
+Nenhuma operação iniciada	No operation started
+Análise do repositório de componentes	Analysis of the component store
+Sistema de arquivos	File system
+Exemplo para C:, sem solicitação de reparo	Example for C:, without requesting a repair
+Otimização	Optimization
+Exemplo de análise de fragmentação, sem otimização	Example of fragmentation analysis, without optimization
+Energia	Power
+Lista de planos, sem ativação	List of plans, without activation
+Escolha uma pasta local em disco fixo, sem redirecionamentos.	Choose a local folder on a fixed disk, without redirections.
+São necessários 256 MiB livres.	256 MiB free are required.
+Tempo de teste excedido.	Test time exceeded.
+Falha na verificação dos dados temporários.	Check of the temporary data failed.
+Teste já em andamento.	Test already running.
+Mesma unidade lógica.	Same logical drive.
+COMPARAÇÃO DE ARMAZENAMENTO	STORAGE COMPARISON
+Escrita	Write
+Leitura	Read
+B em relação a A	B relative to A
+Amostra sequencial de 8 MiB por pasta, blocos de 1 MiB, sem cache do Windows. Velocidade instantânea sujeita ao cache do dispositivo e à carga do sistema.	Sequential sample of 8 MiB per folder, 1 MiB blocks, without the Windows cache. Instant speed subject to the device cache and the system load.
+Comparação interrompida	Comparison interrupted
+arquivo indisponível ou alterado	file unavailable or changed
+Caminho inválido.	Invalid path.
+Escolha uma pasta local sem links ou redirecionamentos.	Choose a local folder without links or redirections.
+bytes por arquivo	bytes per file
+Análise parcial	Partial analysis
+limite de leitura, entradas ou resultados atingido.	limit of reading, entries or results reached.
+Duplicatas	Duplicates
+pares confirmados byte a byte	pairs confirmed byte by byte
+ignoradas ou inacessíveis	ignored or inaccessible
+Somente leitura. Arquivos vazios, links e conteúdo sob demanda são excluídos.	Read only. Empty files, links and on-demand content are excluded.
+Nome inválido.	Invalid name.
+Escolha um nome local com a extensão do formato selecionado.	Choose a local name with the extension of the selected format.
+Relatório salvo.	Report saved.
+Não foi possível salvar. Escolha um novo nome.	Could not save. Choose a new name.
+incompatível	incompatible
+Direct3D 11 indisponível	Direct3D 11 unavailable
+memória de vídeo indisponível	video memory unavailable
+consulta indisponível	query unavailable
+dispositivo de vídeo reiniciado	video device restarted
+a GPU não respondeu em 5 s	the GPU did not answer within 5 s
+programa de teste recusado	test program refused
+sem amostras no tempo disponível	no samples in the available time
+Teste de GPU indisponível	GPU test unavailable
+GPU sem nome	Unnamed GPU
+Teste de GPU cancelado.	GPU test cancelled.
+TESTE DE GPU	GPU TEST
+Cálculo em precisão simples	Single-precision compute
+Cópia dentro da memória da GPU	Copy inside the GPU memory
+Indisponível	Unavailable
+Cerca de 1 segundo por medida, na GPU padrão do Windows para este programa. Em notebooks com duas GPUs, pode ser a integrada. Serve para comparar o mesmo computador ao longo do tempo. Não mede jogos, codificação de vídeo nem estabilidade.	About 1 second per measurement, on the default Windows GPU for this program. On laptops with two GPUs it may be the integrated one. Useful to compare the same computer over time. It does not measure games, video encoding or stability.
+Espaço indisponível	Space unavailable
+Pouco espaço	Low space
+GiB livres de	GiB free of
+Nenhuma unidade fixa acessível.	No accessible fixed drive.
+PROCESSADOR	PROCESSOR
+Processadores lógicos disponíveis	Available logical processors
+Uso da CPU	CPU usage
+Uso da CPU indisponível	CPU usage unavailable
+MEMÓRIA RAM	RAM MEMORY
+GiB de	GiB of
+GiB disponíveis	GiB available
+Leitura indisponível	Reading unavailable
+UNIDADES FIXAS	FIXED DRIVES
+Desde a inicialização	Since startup
+Fonte de energia	Power source
+Rede elétrica	Mains
+Bateria	Battery
+Carga da bateria	Battery charge
+item incompatível	incompatible item
+cancelada pelo usuário	cancelled by the user
+limite de 4096 entradas por pasta	limit of 4096 entries per folder
+item redirecionado, criptografado ou sob demanda	redirected, encrypted or on-demand item
+fora da pasta	outside the folder
+nome ambíguo	ambiguous name
+arquivo alterado	file changed
+use pastas distintas, sem sobreposição	use distinct folders, without overlap
+Ausente no destino	Missing in the destination
+Tipo diferente	Different type
+Tamanho diferente	Different size
+limite de leitura de 128 MiB por lado	reading limit of 128 MiB per side
+Conteúdo diferente	Different content
+Extra no destino	Extra in the destination
+as pastas mudaram durante a análise	the folders changed during the analysis
+DIFERENÇAS ENCONTRADAS	DIFFERENCES FOUND
+SEM ARQUIVOS PARA VALIDAR	NO FILES TO VALIDATE
+CONTEÚDO CONFERIDO	CONTENT CHECKED
+Arquivos iguais byte a byte	Files equal byte by byte
+Diferenças	Differences
+até 32 abaixo	up to 32 below
+Somente leitura. Nomes exatos, estrutura e dados dos arquivos. Não compara permissões ou datas entre pastas. A análise não é uma fotografia simultânea. Preserve a origem.	Read only. Exact names, structure and file data. Does not compare permissions or dates between folders. The analysis is not a simultaneous snapshot. Keep the source.
+VERIFICAÇÃO INCONCLUSIVA	INCONCLUSIVE CHECK
+Preserve a origem. Use duas pastas locais distintas, sem links ou arquivos em uso.	Keep the source. Use two distinct local folders, without links or files in use.
+Processos identificados pelo Windows	Processes identified by Windows
+A lista pode ser parcial. Nenhum processo foi encerrado.	The list may be partial. No process was closed.
+Escolha um arquivo local acessível, sem links ou conteúdo sob demanda.	Choose an accessible local file, without links or on-demand content.
+Consulta indisponível (Windows	Query unavailable (Windows
+Falha ao consultar o arquivo (Windows	Could not query the file (Windows
+Lista indisponível (Windows	List unavailable (Windows
+A lista mudou durante a consulta. Tente atualizar.	The list changed during the query. Try refreshing.
+Inicializar indisponível	Startup folder unavailable
+Caminho inválido	Invalid path
+Pasta de rede não suportada	Network folder not supported
+Apenas disco local fixo	Fixed local disk only
+Pasta redirecionada	Redirected folder
+Nenhum atalho compatível.	No compatible shortcut.
+ATALHOS DA CONTA ATUAL	SHORTCUTS OF THE CURRENT ACCOUNT
+Cole o nome completo com .lnk e clique em Revisar. O Optimize não executa o atalho.	Paste the full name with .lnk and click Review. Optimize does not run the shortcut.
+Na pasta Inicializar	In the Startup folder
+Pausados pelo Optimize	Paused by Optimize
+Sem pasta acessível de atalhos pausados.	No accessible folder of paused shortcuts.
+Use somente o nome do atalho listado, incluindo .lnk.	Use only the listed shortcut name, including .lnk.
+Pastas incompatíveis	Incompatible folders
+Nome ausente ou em conflito. Atualize a lista. Nenhuma alteração realizada.	Missing or conflicting name. Refresh the list. No change was made.
+Pasta ausente	Folder missing
+Atalho alterado durante a pausa	Shortcut changed while paused
+Tamanho de atalho não suportado	Unsupported shortcut size
+Pausar	Pause
+Restaurar	Restore
+Pasta Inicializar	Startup folder
+Pasta de pausa	Pause folder
+Aplica-se ao próximo login. Não encerra programas. Não afeta outros mecanismos de inicialização.	Applies to the next login. Does not close programs. Does not affect other startup mechanisms.
+Confirme em até 120 segundos.	Confirm within 120 seconds.
+Prévia ausente, vencida ou divergente	Preview missing, expired or different
+o atalho	the shortcut
+para o próximo login?	for the next login?
+Remove versões substituídas de componentes do Windows. Pode levar de 5 a 15 minutos e não tem reversão. A opção /ResetBase não é usada, então as atualizações atuais continuam desinstaláveis.	Removes superseded versions of Windows components. It may take 5 to 15 minutes and cannot be undone. The /ResetBase option is not used, so the current updates can still be uninstalled.
+Abre a Limpeza de Disco do próprio Windows como administrador, com as categorias do sistema (Windows Update, Otimização de Entrega, relatórios de erro). Você escolhe na janela. Downloads e Windows.old só entram se você marcar.	Opens the Windows Disk Cleanup itself as administrator, with the system categories (Windows Update, Delivery Optimization, error reports). You choose in the window. Downloads and Windows.old are only included if you mark them.
+O Windows escolhe a operação: TRIM em SSD, desfragmentação em HD. Em HD pode demorar bastante. Prefira depois de uma limpeza.	Windows chooses the operation: TRIM on SSD, defragmentation on HDD. On an HDD it may take long. Prefer it after a cleaning.
+Descarta os endereços guardados. As próximas consultas voltam a ser feitas. Nenhum arquivo é removido.	Discards the stored addresses. The next lookups are made again. No file is removed.
+Cria um ponto de restauração chamado Optimize. Pode levar alguns minutos. O Windows aceita um ponto novo por dia, em geral, e exige a Proteção do Sistema ativada. Pontos antigos podem ser removidos pelo próprio Windows por falta de espaço.	Creates a restore point called Optimize. It may take a few minutes. Windows generally accepts one new point per day and requires System Protection to be on. Old points may be removed by Windows itself for lack of space.
+Abre a Restauração do Sistema do Windows, com a lista de pontos. Você escolhe o ponto e confirma na própria janela. Restaurar reinicia o computador.	Opens the Windows System Restore, with the list of points. You choose the point and confirm in its window. Restoring restarts the computer.
+Abre a janela Proteção do Sistema, para ativar, definir o espaço ou apagar pontos. As mudanças só ocorrem se você confirmar na janela.	Opens the System Protection window, to turn it on, set the space or delete points. Changes only happen if you confirm them there.
+O Windows poderá alterar arquivos do sistema. Salve seu trabalho. O Optimize não oferece reversão deste reparo.	Windows may change system files. Save your work. Optimize does not offer a way to undo this repair.
+Verificação sem solicitar reparos. O Windows pode gravar logs.	Check without requesting repairs. Windows may write logs.
+O Windows solicitará privilégios administrativos se necessário. Aguarde a conclusão na janela da ferramenta. Continuar?	Windows will ask for administrator rights if needed. Wait for the tool window to finish. Continue?
+Ponto de restauração criado	Restore point created
+Confira em Restaurar sistema.	Check it in Restore system.
+Falha: ponto não criado, código não zero	Failure: point not created, non-zero code
+Causas comuns: Proteção do Sistema desativada nesta unidade ou outro ponto criado nas últimas 24 horas. Confira em Proteção do sistema.	Common causes: System Protection turned off on this drive or another point created in the last 24 hours. Check System protection.
+Comando concluído. O código de saída sozinho não confirma a integridade do Windows.	Command completed. The exit code alone does not confirm the integrity of Windows.
+Reinicialização necessária. Nenhuma reinicialização foi solicitada pelo Optimize.	Restart required. Optimize did not request any restart.
+O Windows retornou um código não zero. Consulte o registro para verificar o resultado.	Windows returned a non-zero code. Check the log for the result.
+Código de saída	Exit code
+Registro	Log
+Recusado: ferramenta não autorizada.	Refused: tool not authorized.
+Diretório de sistema indisponível.	System directory unavailable.
+Iniciado sem identificador de processo. Confira a janela do Windows.	Started without a process identifier. Check the Windows window.
+Não foi possível obter o resultado do Windows.	Could not get the result from Windows.
+arquivo com links ou identidade indisponível	file with links or identity unavailable
+link, junção ou item incompatível	link, junction or incompatible item
+origem e destino sobrepostos	source and destination overlap
+Faltam	Missing
+bytes para os ausentes.	bytes for the missing ones.
+Saldo lógico estimado após os ausentes	Estimated logical balance after the missing ones
+Saldo desconhecido.	Unknown balance.
+Necessário para arquivos ausentes	Needed for missing files
+Disponível para a conta	Available to the account
+Arquivos ausentes	Missing files
+Pastas ausentes	Missing folders
+Conflitos	Conflicts
+Exclusões explícitas	Explicit exclusions
+Protegidos	Protected
+Total elegível	Eligible total
+Até 24 detalhes. Nomes existentes são conflitos, mesmo com tamanho igual. Não inclui alocação física, permissões ou resolução de conflitos. Nenhuma alteração foi feita.	Up to 24 details. Existing names are conflicts, even with the same size. Does not include physical allocation, permissions or conflict resolution. No change was made.
+origem inválida	invalid source
+origem fora da lista de caches locais	source outside the list of local caches
+remover a variável antes ausente	remove the previously missing variable
+restaurar o valor vazio	restore the empty value
+restaurar o valor anterior	restore the previous value
+nenhuma mudança necessária	no change needed
+já aponta para a proposta	already points to the proposal
+definida com outro valor	defined with another value
+configuração temporária	temporary configuration
+Caminho proposto	Proposed path
+Retorno previsto no filho	Expected return in the child
+Recusar se a variável mudar ou desaparecer. A estimativa cobre a pasta padrão e pode não refletir o cache ativo.	Refuse if the variable changes or disappears. The estimate covers the default folder and may not reflect the active cache.
+pasta-base protegida	protected base folder
+prévia cancelada	preview cancelled
+raiz excluída por exclusions.txt	root excluded by exclusions.txt
+perfil com alias	profile with an alias
+use a pasta-base local sem alias	use the local base folder without an alias
+perfil inválido	invalid profile
+cache de origem ausente	source cache missing
+origem não é uma pasta	source is not a folder
+conflito na pasta de destino	conflict in the destination folder
+limite de 4096 entradas excedido	limit of 4096 entries exceeded
+colisão de nomes no destino	name collision in the destination
+origem mudou durante a prévia	source changed during the preview
+Conflito de pasta	Folder conflict
+tamanho inválido	invalid size
+Conflito	Conflict
+Ausente	Missing
+conflito de pasta no destino impede estimar a árvore completa	a folder conflict in the destination prevents estimating the whole tree
+PRÉVIA DE CACHE	CACHE PREVIEW
+SOMENTE LEITURA	READ ONLY
+Destino proposto	Proposed destination
+Estimativa pontual. Subpastas bloqueadas por conflito não são percorridas.	Point estimate. Subfolders blocked by conflict are not traversed.
+exclusões alteradas ou indisponíveis. Refaça a prévia	exclusions changed or unavailable. Run the preview again
+Acima, cole um dos caminhos abaixo. Abaixo, informe uma pasta-base local existente e separada. O destino proposto fica em OptimizeCaches dentro da base. Nenhuma pasta será criada.	Above, paste one of the paths below. Below, enter an existing and separate local base folder. The proposed destination is in OptimizeCaches inside the base. No folder will be created.
+LocalAppData não confirmado. Estimativa desconhecida.	LocalAppData not confirmed. Unknown estimate.
+Lista de exclusões inválida ou inacessível. Estimativa desconhecida.	Invalid or inaccessible exclusion list. Unknown estimate.
+PRÉVIA INCONCLUSIVA	INCONCLUSIVE PREVIEW
+Espaço necessário e disponível desconhecidos.	Needed and available space unknown.
+Informe acima uma origem exata e abaixo uma pasta-base local existente e separada. A prévia considera OptimizeCaches dentro da base.	Enter an exact source above and an existing and separate local base folder below. The preview considers OptimizeCaches inside the base.
+sem resposta em	no answer in
+média	average
+mín	min
+máx	max
+Informe um servidor ou IP, com porta opcional. Exemplos: exemplo.com	Enter a server or IP, with an optional port. Examples: exemplo.com
+O teste só envia dados depois deste clique, apenas ao endereço informado e ao DNS configurado no Windows.	The test only sends data after this click, only to the given address and to the DNS configured in Windows.
+TESTE DE CONEXÃO	CONNECTION TEST
+Nome não resolvido em	Name not resolved in
+Confira o nome, o DNS e a conexão. Um teste direto por IP separa falha de DNS de falha de rota.	Check the name, the DNS and the connection. A direct test by IP separates a DNS failure from a route failure.
+Resolução do nome	Name resolution
+ms (pode vir do cache	ms (may come from the cache
+Teste cancelado.	Test cancelled.
+Conexão TCP	TCP connection
+Eco ICMP	ICMP echo
+Muitos servidores ignoram ICMP. Sem resposta ao eco, mas com TCP concluído, a conexão funciona. O teste não mede velocidade.	Many servers ignore ICMP. Without an echo answer but with TCP completed, the connection works. The test does not measure speed.
+Medindo o tráfego TCP por 10 segundos	Measuring TCP traffic for 10 seconds
+TRÁFEGO POR APLICATIVO	TRAFFIC BY APPLICATION
+amostra de	sample of
+TCP IPv4 e IPv6	TCP IPv4 and IPv6
+UDP e QUIC, usados por jogos, chamadas e parte dos navegadores, não entram na conta.	UDP and QUIC, used by games, calls and part of the browsers, are not counted.
+conexões	connections
+Nenhum tráfego TCP observado na amostra.	No TCP traffic observed in the sample.
+Conexões que o Windows não permitiu medir	Connections that Windows did not allow to measure
+Pasta local indisponível.	Local folder unavailable.
+Histórico de tráfego ilegível. O arquivo network.txt foi preservado.	Unreadable traffic history. The network.txt file was preserved.
+Adaptadores indisponíveis (Windows	Adapters unavailable (Windows
+Histórico de tráfego indisponível.	Traffic history unavailable.
+HISTÓRICO DE TRÁFEGO	TRAFFIC HISTORY
+adaptadores físicos Wi-Fi e Ethernet	physical Wi-Fi and Ethernet adapters
+Total guardado	Total kept
+O tráfego entre duas leituras é somado ao dia da leitura mais recente. O que ocorreu depois da última leitura e antes de desligar o computador não é recuperado. Guardado neste computador por até	The traffic between two readings is added to the day of the latest one. What happened after the last reading and before shutting down is not recovered. Kept on this computer for up to
+dias com registro.	days with records.
+nenhuma observada nesta interface	none observed on this interface
+IPv4 e IPv6	IPv4 and IPv6
+desativado administrativamente	administratively disabled
+sem conexão com a rede local	no connection to the local network
+sem estado operacional ativo	no active operational state
+Outro	Other
+Desconexão observada. Histórico encerrado.	Disconnection observed. History closed.
+ATENÇÃO	ATTENTION
+Aumento de erros e descartes locais.	Increase of local errors and discards.
+Aumento de erros locais.	Increase of local errors.
+Aumento de descartes locais.	Increase of local discards.
+Erros RX/TX	RX/TX errors
+Descartes RX/TX	RX/TX discards
+Diagnóstico passivo. Rotas padrão (/0) são configurações locais. Acesso à Internet e DNS não testados.	Passive diagnosis. Default routes (/0) are local settings. Internet access and DNS not tested.
+Tabela de rotas indisponível (Windows	Route table unavailable (Windows
+Wi-Fi e Ethernet sem atividade operacional	Wi-Fi and Ethernet without operational activity
+Exibindo os primeiros 32.	Showing the first 32.
+Nenhum adaptador ativo.	No active adapter.
+Gráficos por consulta, até 32 amostras. Escalas independentes por direção.	Charts per query, up to 32 samples. Independent scales by direction.
+s (- indica reinício do contador).	s (- means the counter was reset).
+Rota padrão	Default route
+Contadores reiniciados. Nova sessão a partir desta consulta.	Counters reset. New session from this query.
+Sessão	Session
+bytes recebidos	bytes received
+bytes enviados	bytes sent
+Recepção	Receiving
+Envio	Sending
+Contadores do Windows	Windows counters
+MiB recebidos	MiB received
+MiB enviados	MiB sent
+Tabela acima de 16 MiB	Table above 16 MiB
+Tabela em alteração. Atualize para tentar novamente.	Table changing. Refresh to try again.
+Tabela incompleta.	Incomplete table.
+Exibindo os primeiros 500.	Showing the first 500.
+Amostra local por adaptador ativo	Local sample per active adapter
+Portas locais UDP IPv4	Local UDP IPv4 ports
+Portas locais UDP IPv6	Local UDP IPv6 ports
+Leitura NTFS indisponível em	NTFS reading unavailable on
+O volume pode usar outro sistema de arquivos. Use Detalhar espaço, que não depende do índice.	The volume may use another file system. Use Space details, which does not depend on the index.
+ÍNDICE NTFS	NTFS INDEX
+Tabela de arquivos (MFT	File table (MFT
+Registro de arquivo	File record
+Lendo o índice de nomes	Reading the name index
+sem extensão	no extension
+leitura interrompida, números parciais	reading interrupted, partial numbers
+Arquivos	Files
+Pastas	Folders
+EXTENSÕES MAIS NUMEROSAS	MOST COMMON EXTENSIONS
+DIÁRIO DE ALTERAÇÕES	CHANGE JOURNAL
+Inativo ou indisponível	Inactive or unavailable
+O Optimize não o ativa.	Optimize does not turn it on.
+Lendo as alterações recentes	Reading the recent changes
+Leitura do diário interrompida	Journal reading interrupted
+últimas	last
+h disponíveis, até 24 h	h available, up to 24 h
+Tamanho máximo do diário	Maximum journal size
+Mostra onde houve atividade, sem o tamanho e sem o programa responsável.	Shows where there was activity, without the size and without the responsible program.
+PASTAS COM MAIS ATIVIDADE	FOLDERS WITH MOST ACTIVITY
+Nenhuma alteração concluída no período.	No change completed in the period.
+Temperatura composta	Composite temperature
+Reserva	Spare
+Reserva abaixo do limite.	Spare below the limit.
+Desgaste estimado pelo controlador	Wear estimated by the controller
+Resistência nominal atingida. Confira o backup e consulte o fabricante.	Rated endurance reached. Check the backup and contact the manufacturer.
+Aviso crítico NVMe 0x	NVMe critical warning 0x
+Verifique o backup.	Check the backup.
+Reserva disponível abaixo do limite	Available spare below the limit
+Temperatura fora do limite informado pelo controlador	Temperature outside the limit given by the controller
+Confiabilidade degradada	Degraded reliability
+Unidade em modo somente leitura	Drive in read-only mode
+Falha na proteção da memória volátil	Failure in the volatile memory protection
+Sinal adicional sem interpretação nesta versão	Additional signal without interpretation in this version
+advertência	warning
+crítica	critical
+Histórico térmico	Thermal history
+min acumulados	min accumulated
+Sensor NVMe	NVMe sensor
+Gravação	Write
+Ciclos de energia	Power cycles
+Horas ligado	Power-on hours
+Desligamentos inseguros	Unsafe shutdowns
+Erros de mídia e integridade	Media and integrity errors
+Entradas no log de erros	Entries in the error log
+Há erros de mídia registrados. Verifique o backup.	There are recorded media errors. Check the backup.
+Consulta local ao driver	Local query to the driver
+TRIM por dispositivo	TRIM per device
+estado informado pelo driver, sem enviar comandos de descarte. Não comprova execução recente.	state reported by the driver, without sending discard commands. Does not prove a recent run.
+não habilitado	not enabled
+Disco físico	Physical disk
+Página de saúde indisponível pelo driver ou pelas permissões atuais.	Health page unavailable through the driver or the current permissions.
+Nenhuma unidade NVMe acessível pela consulta direta.	No NVMe drive accessible through the direct query.
+Nenhum dispositivo ATA, SATA ou NVMe identificado com acesso local.	No ATA, SATA or NVMe device identified with local access.
+Plano sem nome	Unnamed plan
+Planos de energia indisponíveis.	Power plans unavailable.
+PLANOS DE ENERGIA	POWER PLANS
+Digite o número, desmarque Bloquear alterações e escolha Aplicar plano. O Optimize não altera as configurações internas dos planos.	Type the number, clear Lock changes and choose Apply plan. Optimize does not change the internal settings of the plans.
+O Windows mostra um único plano agora. Em notebooks com Modern Standby, use o modo de energia nas Configurações do Windows.	Windows shows a single plan right now. On laptops with Modern Standby, use the power mode in Windows Settings.
+Trocar o plano de energia do Windows?	Change the Windows power plan?
+Atual	Current
+Novo	New
+Vale para todo o computador até uma nova troca. Para desfazer, aplique o plano atual novamente.	Valid for the whole computer until a new change. To undo, apply the current plan again.
+Recusado: informe o número de um plano que não esteja ativo.	Refused: enter the number of a plan that is not active.
+Falha: o Windows não aplicou o plano (código	Failure: Windows did not apply the plan (code
+Plano aplicado	Plan applied
+pasta local indisponível	local folder unavailable
+Árvore de processos	Process tree
+PID e filhos diretos	PID and direct children
+processos sem grupo aparecem apenas no ranking.	processes without a group appear only in the ranking.
+Ordem por RAM residente (MiB	Ordered by resident RAM (MiB
+Leitura e escrita acumuladas em MiB, incluindo rede e dispositivos.	Accumulated reads and writes in MiB, including network and devices.
+— indica dado indisponível ou acesso restrito.	— means data unavailable or restricted access.
+Atualize a lista para medir a CPU entre duas consultas.	Refresh the list to measure the CPU between two queries.
+CPU média desde a consulta anterior	Average CPU since the previous query
+processos com 20% ou mais do total	processes with 20% or more of the total
+E/S por segundo	I/O per second
+média entre consultas, inclui rede e dispositivos.	average between queries, includes network and devices.
+Maiores taxas de escrita de E/S	Highest I/O write rates
+até 5 processos	up to 5 processes
+atualize Processos em menos de 60 s para comparar duas consultas.	refresh Processes within 60 s to compare two queries.
+motor mais ocupado por processo há	busiest engine per process for
+s, inclui zeros medidos. Atualize em Sensores.	s, includes measured zeros. Refresh in Sensors.
+amostras coletadas.	samples collected.
+consulte Sensores para coletar atividade por processo. Validade de 60 s.	use Sensors to collect activity per process. Valid for 60 s.
+VRAM por adaptador	VRAM per adapter
+coleta iniciada há	collection started
+— indica dado indisponível.	— means data unavailable.
+VRAM por processo	VRAM per process
+amostra vencida. Atualize em Sensores.	expired sample. Refresh in Sensors.
+VRAM por processo indisponível. Consulte Sensores.	VRAM per process unavailable. Use Sensors.
+Dedicada	Dedicated
+Compartilhada	Shared
+Não foi possível consultar os processos.	Could not query the processes.
+RAM física indisponível. Classificação suspensa.	Physical RAM unavailable. Classification suspended.
+RAM alta	High RAM
+com pelo menos 10% da RAM física	with at least 10% of the physical RAM
+sem leitura válida	without a valid reading
+Até 5 destaques. A memória residente inclui páginas compartilhadas.	Up to 5 highlights. Resident memory includes shared pages.
+Filtros de Processos	Process filters
+RAM em MiB, GPU em %, escrita de E/S em MiB/s.	RAM in MiB, GPU in %, I/O write in MiB/s.
+Memória gráfica em MiB, soma dos adaptadores informados. Métrica parcial aparece como indisponível.	Graphics memory in MiB, sum of the reported adapters. A partial metric appears as unavailable.
+ordem:ram, ordem:gpu, ordem:escrita, ordem:dedicada ou ordem:compartilhada, maior primeiro. Empates por PID. Atualize Sensores para GPU, Processos duas vezes para escrita.	ordem:ram, ordem:gpu, ordem:escrita, ordem:dedicada or ordem:compartilhada, largest first. Ties by PID. Refresh Sensors for GPU, Processes twice for writes.
+Amostra vencida. Atualize Processos.	Expired sample. Refresh Processes.
+Resultados	Results
+ordem decrescente por	descending order by
+— indisponível	— unavailable
+GPU sem amostra recente. Atualize Sensores e volte a Processos.	GPU without a recent sample. Refresh Sensors and return to Processes.
+VRAM por PID	VRAM per PID
+sem histórico	no history
+Sensores indisponíveis. Falha de leitura.	Sensors unavailable. Reading failure.
+provedor WMI ausente ou inativo	WMI provider missing or inactive
+classe ou recurso sem suporte neste provedor	class or feature not supported by this provider
+acesso negado à leitura	reading access denied
+consulta concluída sem amostras	query completed without samples
+falha de leitura	reading failure
+valores inválidos	invalid values
+amostras recebidas	samples received
+Temperatura	Temperature
+Frequência	Frequency
+Ventoinha	Fan
+Tensão	Voltage
+Potência	Power
+ALERTA persistente	Persistent ALERT
+Estatísticas da sessão	Session statistics
+Somente amostras coletadas	Collected samples only
+Temperaturas fora da faixa de leitura ignoradas	Temperatures outside the reading range ignored
+Temperatura indisponível. Sem avaliação térmica.	Temperature unavailable. No thermal assessment.
+Diagnóstico de temperatura WMI	WMI temperature diagnosis
+leituras acima de 90 °C. Referência indicativa por componente, sem ação automática.	readings above 90 °C. Indicative reference per component, without automatic action.
+amostras consecutivas acima do limite	consecutive samples above the limit
+Uso dos motores indisponível.	Engine usage unavailable.
+Amostra de uso inconsistente.	Inconsistent usage sample.
+Motor mais ocupado	Busiest engine
+Memória de vídeo indisponível.	Video memory unavailable.
+SENSORES	SENSORS
+Leitura pontual	Point reading
+Sem leituras do LibreHardwareMonitor ou OpenHardwareMonitor.	No readings from LibreHardwareMonitor or OpenHardwareMonitor.
+O provedor WMI precisa estar ativo e acessível.	The WMI provider must be active and accessible.
+Sem avaliação	No assessment
+serviço do Windows em uso	Windows service in use
+Assinatura aceita pela política local do Windows.	Signature accepted by the local Windows policy.
+Nenhuma assinatura incorporada reconhecida. O arquivo pode usar um catálogo separado.	No recognized embedded signature. The file may use a separate catalog.
+A assinatura não corresponde ao conteúdo do arquivo.	The signature does not match the content of the file.
+A cadeia termina em uma autoridade sem confiança local.	The chain ends in an authority without local trust.
+Certificado fora do período de validade.	Certificate outside its validity period.
+Certificado revogado.	Certificate revoked.
+A confiança não pôde ser confirmada.	Trust could not be confirmed.
+Escolha um EXE, DLL, SYS, OCX ou SCR em unidade fixa local.	Choose an EXE, DLL, SYS, OCX or SCR on a fixed local drive.
+Pasta inacessível ou redirecionada.	Folder inaccessible or redirected.
+Arquivo ausente, redirecionado ou sob demanda.	File missing, redirected or on demand.
+Arquivo indisponível.	File unavailable.
+Código do Windows	Windows code
+Consulta indisponível	Query unavailable
+Assinatura incorporada	Embedded signature
+Consulta local do arquivo em disco, sem consulta online de revogação. Não verifica catálogos externos nem determina se o programa é seguro.	Local query of the file on disk, without online revocation. Does not check external catalogs nor determine whether the program is safe.
+Verificação cancelada.	Check cancelled.
+ASSINATURAS DOS PROCESSOS EM EXECUÇÃO	SIGNATURES OF THE RUNNING PROCESSES
+Executáveis distintos	Distinct executables
+Na pasta do Windows, fora desta verificação	In the Windows folder, outside this check
+Processos sem acesso	Processes without access
+SEM CONFIRMAÇÃO	NOT CONFIRMED
+Muitos programas legítimos não têm assinatura incorporada. O resultado não indica se um programa é seguro.	Many legitimate programs have no embedded signature. The result does not tell whether a program is safe.
+ACEITAS PELA POLÍTICA LOCAL	ACCEPTED BY THE LOCAL POLICY
+Taxa de erros de leitura	Read error rate
+Tempo de aceleração do motor	Spin-up time
+Partidas do motor	Spin starts
+Setores realocados	Reallocated sectors
+Taxa de erros de posicionamento	Seek error rate
+Novas tentativas de partida	Spin retries
+Reserva de blocos	Block reserve
+Falhas de programação	Program failures
+Falhas de apagamento	Erase failures
+Desgaste das células	Cell wear
+Desligamentos inesperados	Unexpected power losses
+Erros de ponta a ponta	End-to-end errors
+Erros não corrigíveis relatados	Reported uncorrectable errors
+Comandos com tempo esgotado	Command timeouts
+Ciclos de estacionamento	Load cycles
+Eventos de realocação	Reallocation events
+Setores pendentes	Pending sectors
+Setores não corrigíveis	Uncorrectable sectors
+Erros de cabo ou interface (CRC	Cable or interface errors (CRC
+Vida útil restante ou desgaste	Remaining life or wear
+Total gravado	Total written
+Total lido	Total read
+Atributo do fabricante	Vendor attribute
+falha prevista	failure predicted
+limite de uso atingido	usage limit reached
+Faça backup e consulte o fabricante.	Back up and contact the manufacturer.
+Confira o backup e acompanhe se o número aumenta.	Check the backup and watch whether the number increases.
+Erros de interface	Interface errors
+Em geral indicam cabo ou conector. O contador não volta a zero.	They generally indicate a cable or connector. The counter does not return to zero.
+Nenhum atributo informado.	No attribute reported.
+Nenhum atributo abaixo do limite do fabricante. Isso não garante ausência de falhas.	No attribute below the manufacturer limit. This does not guarantee the absence of failures.
+SMART COMPLETO	FULL SMART
+Consulta somente de leitura	Read-only query
+Os valores normalizados e os limites são definidos por cada fabricante.	Normalized values and limits are defined by each manufacturer.
+Consultando o disco físico	Querying physical disk
+outro barramento	other bus
+DISCO FÍSICO	PHYSICAL DISK
+Página de saúde NVMe no relatório abaixo.	NVMe health page in the report below.
+Sem suporte ou bloqueado pelo controlador, comum em adaptadores USB e RAID.	Not supported or blocked by the controller, common in USB and RAID adapters.
+Nenhuma unidade física acessível.	No accessible physical drive.
+não informado	not informed
+Inventário indisponível.	Inventory unavailable.
+Usuário	User
+Usuário 32	User 32
+Consulta de drivers indisponível.	Driver query unavailable.
+Nenhum driver retornado.	No driver returned.
+Lista parcial por limite de exibição.	Partial list because of the display limit.
+Registros de desinstalação do PC e do usuário	Uninstall records of the PC and the user
+Inventário parcial por limite de coleta ou permissão.	Partial inventory because of a collection limit or permission.
+grupos por nome e fabricante. Registros idênticos na mesma visão foram agrupados.	groups by name and publisher. Identical records in the same view were grouped.
+POSSÍVEIS INSTALAÇÕES DUPLICADAS	POSSIBLE DUPLICATE INSTALLATIONS
+Mesmo nome, fabricante e versão em pastas declaradas distintas. Registros não confirmam a existência dos arquivos. Arquiteturas diferentes podem coexistir.	Same name, publisher and version in distinct declared folders. Records do not confirm that the files exist. Different architectures may coexist.
+Registros sem dados suficientes para comparar	Records without enough data to compare
+versão	version
+pastas declaradas	declared folders
+Sem indícios nos registros comparáveis desta coleta.	No evidence in the comparable records of this collection.
+Exibindo 20 de	Showing 20 of
+Nome, fabricante, visão do registro e versão	Name, publisher, registry view and version
+DRIVERS PNP	PNP DRIVERS
+combinações de dispositivo, fornecedor e versão	combinations of device, provider and version
+Análise cancelada.	Analysis cancelled.
+Espaço ocupado em disco	Space used on disk
+Tamanho lógico	Logical size
+arquivos em	files in
+Nomes adicionais do mesmo arquivo, contados uma vez	Additional names of the same file, counted once
+Pastas inacessíveis	Inaccessible folders
+Links e pontos de nova análise ignorados	Links and reparse points ignored
+Análise parcial. O total inclui somente pastas acessíveis.	Partial analysis. The total only includes accessible folders.
+PASTAS POR ESPAÇO OCUPADO	FOLDERS BY SPACE USED
+TIPOS DE ARQUIVO	FILE TYPES
+extensões	extensions
+sem filtro	no filter
+encontrados, até	found, up to
+lógico	logical
+Informe o caminho completo de um arquivo ou pasta local existente.	Enter the full path of an existing local file or folder.
+Pasta aberta no Explorador de Arquivos	Folder opened in File Explorer
+Registro indisponível (Windows	Registry unavailable (Windows
+Entrada ilegível (Windows	Unreadable entry (Windows
+Informe o nome exato de uma entrada listada.	Enter the exact name of a listed entry.
+Entrada ausente em Usuário / Run. Atualize a lista.	Entry missing in User / Run. Refresh the list.
+Estado desconhecido. Use o Gerenciador de Tarefas.	Unknown state. Use the Task Manager.
+Entrada alterada após a revisão.	Entry changed after the review.
+Registro indisponível	Registry unavailable
+O Windows recusou a gravação (código	Windows refused the write (code
+O novo estado não foi confirmado.	The new state was not confirmed.
+Nenhuma entrada.	No entry.
+estado desconhecido	unknown state
+REGISTRO DA CONTA ATUAL	REGISTRY OF THE CURRENT ACCOUNT
+Usuário / Run	User / Run
+Cole o nome da entrada para ativar ou desativar no próximo login. Usa a mesma marca do Gerenciador de Tarefas, sem apagar a entrada.	Paste the entry name to enable or disable it at the next login. Uses the same mark as the Task Manager, without deleting the entry.
+Desativar	Disable
+Ativar	Enable
+a entrada	the entry
+no próximo login?	at the next login?
+O comando cadastrado permanece intacto. O programa em execução não é encerrado.	The registered command stays intact. The running program is not closed.
+sem nome	unnamed
+Falha ao abrir a chave (Windows	Could not open the key (Windows
+Falha na enumeração (Windows	Enumeration failure (Windows
+Limite de entradas do registro atingido	Registry entry limit reached
+Pasta indisponível (0x	Folder unavailable (0x
+Entradas cadastradas podem estar desativadas. RunOnce indica execução única.	Registered entries may be disabled. RunOnce means a single run.
+Computador (64 bits	Computer (64-bit
+Computador (32 bits	Computer (32-bit
+Todos	Everyone
+limitação ativa	limitation active
+Processador limitado a	Processor limited to
+indicador 0x	indicator 0x
+LIMITES TÉRMICOS E DE DESEMPENHO	THERMAL AND PERFORMANCE LIMITS
+leitura pontual	point reading
+O Windows não forneceu estes contadores. Sem avaliação.	Windows did not provide these counters. No assessment.
+Nenhuma limitação sinalizada agora.	No limitation reported now.
+Confira ventilação, poeira, modo de energia e a fonte do notebook.	Check ventilation, dust, the power mode and the laptop power supply.
+Desempenho em relação à frequência nominal	Performance relative to the nominal frequency
+acima de 100% indica turbo	above 100% means turbo
+Limite informado	Reported limit
+Uso no momento	Current usage
+ZONAS TÉRMICAS DO FIRMWARE	FIRMWARE THERMAL ZONES
+Nenhuma zona com leitura válida.	No zone with a valid reading.
+As zonas vêm da placa-mãe e podem não ser a temperatura da CPU ou da GPU. Use Sensores para leituras por componente.	The zones come from the motherboard and may not be the CPU or GPU temperature. Use Sensors for readings per component.
+Teste não iniciado para proteger o computador e o resultado.	Test not started, to protect the computer and the result.
+Aguarde esfriar ou confira o modo de energia e repita.	Let it cool down or check the power mode and try again.
+Proteção térmica: sem leitura de temperatura disponível. O teste é curto e tem tempo limitado.	Thermal protection: no temperature reading available. The test is short and time-limited.
+Proteção térmica: nenhuma limitação sinalizada antes do teste.	Thermal protection: no limitation reported before the test.
+informe um caminho absoluto	enter an absolute path
+use uma unidade local	use a local drive
+caminho inválido	invalid path
+caminho longo ou relativo	long or relative path
+nome reservado, ambíguo ou fluxo alternativo	reserved or ambiguous name, or alternate stream
+unidade não local	non-local drive
+pasta redirecionada, criptografada ou sob demanda	redirected, encrypted or on-demand folder
+arquivo incompatível ou sob demanda	incompatible or on-demand file
+apenas arquivos locais comuns de até 2 GiB	only ordinary local files of up to 2 GiB
+fluxos adicionais ou sistema de arquivos sem suporte à verificação	additional streams or file system without support for the check
+pasta inválida	invalid folder
+nome reservado	reserved name
+falha ao exportar, arquivo temporário permaneceu na pasta	export failure, a temporary file remained in the folder
+destino existente ou inacessível	destination already exists or is inaccessible
+pasta inexistente	folder does not exist
+espaço insuficiente ou desconhecido (reserva de 64 MiB	insufficient or unknown space (reserve of 64 MiB
+destino reservado	reserved destination
+tamanho divergente	different size
+cópia interrompida, arquivo temporário permaneceu na pasta	copy interrupted, a temporary file remained in the folder
+Cópia verificada byte a byte	Copy verified byte by byte
+Original preservado. A cópia usa as permissões da pasta de destino.	Original preserved. The copy uses the permissions of the destination folder.
+menos de 10	less than 10
+Não foi possível exibir o ícone na bandeja. Confira o relatório.	Could not show the tray icon. Check the report.
+Armazenamento	Storage
+O Windows não aceitou a notificação. Confira o relatório.	Windows did not accept the notification. Check the report.
+O Windows informou que exibiu o alerta.	Windows reported that it showed the alert.
+Alerta aberto. Consulte o relatório.	Alert opened. Check the report.
+Teste de notificação. Nenhuma ação necessária.	Notification test. No action needed.
+Snapshot a cada	Snapshot every
+Ativo a cada	Active every
+min. Bandeja indisponível. Consulte o relatório.	min. Tray unavailable. Check the report.
+Teste de agenda: 3 s	Schedule test: 3 s
+min enquanto este painel estiver aberto. Pode minimizar.	min while this panel is open. You can minimize it.
+Falha ao iniciar o temporizador do Windows.	Could not start the Windows timer.
+Monitoramento desligado.	Monitoring turned off.
+Outros	Others
+Mapa parcial por limite de memória. Escolha uma subpasta.	Partial map because of the memory limit. Choose a subfolder.
+Voltar	Back
+Abra pastas com um clique. Botão direito volta. Esc fecha.	Open folders with one click. Right click goes back. Esc closes.
+Nenhum arquivo acessível com tamanho positivo.	No accessible file with a positive size.
+Falha ao registrar a janela.	Could not register the window.
+Mapa de armazenamento	Storage map
+Falha ao abrir o mapa.	Could not open the map.
+Mapa fechado	Map closed
+AppData indisponível	AppData unavailable
+AppData inválida	Invalid AppData
+Somente disco local fixo	Fixed local disk only
+Nome de cache não autorizado	Cache name not authorized
+Diretório redirecionado	Redirected directory
+Projeto ou diretório protegido	Protected project or directory
+Atributos ou vínculos não permitidos	Attributes or links not allowed
+Caminho físico divergente	Different physical path
+Cache com menos de 7 dias ou data inválida	Cache newer than 7 days or invalid date
+Mais de uma versão isolada	More than one isolated version
+Nenhuma cópia isolada localizada	No isolated copy found
+Identidade ou conteúdo alterado	Identity or content changed
+Nome original restaurado sem sobrescrever arquivos.	Original name restored without overwriting files.
+Destino inválido	Invalid destination
+Destino redirecionado	Redirected destination
+QUARENTENA	QUARANTINE
+Arquivos fora do cache	Files outside the cache
+Para restaurar, cole o caminho original no campo superior, desmarque o bloqueio e clique em Restaurar cache.	To restore, paste the original path in the upper field, clear the lock and click Restore cache.
+Exibindo os primeiros 200 itens.	Showing the first 200 items.
+Identidade não confirmada	Identity not confirmed
+Nenhum item na quarentena central.	No item in the central quarantine.
+Itens da Alpha 2 permanecem no cache original e podem ser restaurados pelo caminho antigo.	Alpha 2 items stay in the original cache and can be restored through the old path.
+Quarentena indisponível	Quarantine unavailable
+Perfil desconhecido	Unknown profile
+Não foi possível verificar os aplicativos abertos. Tente novamente.	Could not check the open applications. Try again.
+está ativo. Feche o navegador e tente novamente. Nenhum processo foi encerrado.	is active. Close the browser and try again. No process was closed.
+Estado indisponível	State unavailable
+Perfil inválido	Invalid profile
+Caminho protegido ou lista de exclusões inválida	Protected path or invalid exclusion list
+Isolamento local por renomeação. Não libera espaço. O navegador pode recriar o nome, impedindo a restauração. Confirme em até 2 minutos.	Local isolation by renaming. Does not free space. The browser may create the name again, preventing the restoration. Confirm within 2 minutes.
+Refaça a prévia para este arquivo	Run the preview again for this file
+Isolado como	Isolated as
+Para restaurar, use o caminho original.	To restore, use the original path.
+Já existe uma versão isolada deste arquivo	There is already an isolated version of this file
+Protegido	Protected
+Perfil local indisponível.	Local profile unavailable.
+Sem itens disponíveis neste lote.	No items available in this batch.
+Nenhum arquivo elegível para isolamento. Arquivos recentes, em uso ou protegidos ficam de fora.	No file eligible for isolation. Recent, open or protected files are left out.
+Feche o navegador. A quarentena preserva os dados e não libera espaço. Confirme em até 120 segundos.	Close the browser. The quarantine keeps the data and does not free space. Confirm within 120 seconds.
+Perfil alterado	Profile changed
+Identidade alterada	Identity changed
+Arquivo mudou após a prévia	File changed after the preview
+Perfil indisponível	Profile unavailable
+Refaça a prévia do lote.	Run the batch preview again.
+Seleção inválida. Refaça a prévia.	Invalid selection. Run the preview again.
+concluídos	completed
+Restauração	Restoration
+Isolamento	Isolation
+Fluxos adicionais ou verificação indisponível	Additional streams or check unavailable
+Quarentena vazia	Empty quarantine
+EXCLUSÃO PERMANENTE	PERMANENT DELETION
+bytes lógicos	logical bytes
+Item isolado	Isolated item
+Apenas o item isolado será apagado. Não haverá restauração. A prévia expira em 60 segundos.	Only the isolated item will be deleted. There is no restoration. The preview expires in 60 seconds.
+Refaça a prévia de exclusão	Run the deletion preview again
+Item removido da quarentena	Item removed from the quarantine
+Recusado: caminho protegido ou lista de exclusões inválida.	Refused: protected path or invalid exclusion list.
+O Windows não criou o widget.	Windows did not create the widget.
+Cor	Colour
+oculto	hidden
+escuro	dark
+claro	light
+sim	yes
+ativo	active
+administrador	administrator
+ativada	enabled
+desativada	disabled
+habilitado	enabled
+pronto	ready
+itens	items
+item	item
+arquivos	files
+pastas	folders
+livres	free
+livre	free
+recebido	received
+enviado	sent
+respostas	answers
+valor	value
+pior	worst
+limite	limit
+bruto	raw
+criados	created
+ampliados	extended
+removidos	removed
+permitido	allowed
+encontrados	found
+aberto	open
+registrada	recorded
+cancelada	cancelled
+recusada	refused
+erro	error
+Limpeza concluída • removidos	Cleaning completed • removed
+Limpeza cancelada no meio • removidos	Cleaning cancelled halfway • removed
+Operação cancelada. A etapa em andamento termina antes de o auxiliar encerrar.	Operation cancelled. The step in progress finishes before the helper exits.
+Continuar?	Continue?
+Operação concluída.	Operation completed.
+Volte a Inicialização para conferir.	Return to Startup to check.
+Para desfazer, revise e aplique a mesma entrada.	To undo, review and apply the same entry.
+segundos	seconds
+minutos	minutes
+desconhecida	unknown
+desconhecido	unknown
+registros	records
+desativado	disabled
+outro	other
+atualiza	updates
+Possível atualizador	Possible updater
+cancelado	cancelled
+ignorado	skipped
+ignorados	skipped
+ignoradas	skipped
+revisar	review
+sucesso	success
+falha	failure
+entradas	entries
+dia(s)	day(s)
+arquivo(s)	file(s)
+resultado(s)	result(s)
+filho(s)	child(ren)
+adaptador(es)	adapter(s)
+recepção/envio. Erros e descartes locais	receive/send. Local errors and discards
+retorno recusado: PIP_CACHE_DIR mudou ou foi removida	return refused: PIP_CACHE_DIR changed or was removed
+PIP_CACHE_DIR mudou durante a análise. Refaça a prévia.	PIP_CACHE_DIR changed during the analysis. Run the preview again.
+ausente	missing
+vazia	empty
+PIP_CACHE_DIR no processo atual	PIP_CACHE_DIR in the current process
+Para uso isolado, defina PIP_CACHE_DIR apenas no processo filho. Fechar o filho preserva a configuração anterior. Confira com python -m pip cache dir.	For isolated use, set PIP_CACHE_DIR only in the child process. Closing the child keeps the previous configuration. Check with python -m pip cache dir.
+tentativas	attempts
+porta	port
+faixa	range
+processos	processes
+Pai	Parent
+E/S	I/O
+Combine com nome ou PID. Operadores >= <= > < =. Use gpu=? para indisponível e gpu=0 para zero medido.	Combine with a name or PID. Operators >= <= > < =. Use gpu=? for unavailable and gpu=0 for a measured zero.
+Uso	Usage
+grupos	groups
+redirecionada	redirected
+filtro	filter
+exibidos	shown
+Use o caminho exato de um arquivo Cache_Data local (Chrome, Edge, Brave ou Opera GX)	Use the exact path of a local Cache_Data file (Chrome, Edge, Brave or Opera GX)
+Opera GX permite apenas isolamento e restauração	Opera GX only allows isolation and restoration
+De	From
+para	to
+Exibindo	Showing
+Outras opções podem prevalecer. O Optimize não executa o pip nem aplica a proposta.	Other options may take precedence. Optimize does not run pip nor apply the proposal.
+Em	Over
+Smart Cleaner	Smart Cleaner
+Benchmark	Benchmark
+Widget	Widget
+em execução	running
+parado	stopped
+pausado	paused
+iniciando	starting
+parando	stopping
+pronta	ready
+na fila	queued
+manual	manual
+íntegro	healthy
+atenção	warning
+com falha	failing
+arquivo	file
+Em seguida abre	Next opens
+Carregando	Loading
+Aguarde a conclusão da operação atual.	Wait for the current operation to finish.
+Camadas internas do Windows omitidas, com tráfego repetido	Internal Windows layers left out, with repeated traffic
+O mapa abre em outra janela. As demais telas continuam disponíveis.	The map opens in another window. The other screens stay available.
+Mapa aberto em outra janela	Map open in another window
+As demais telas continuam disponíveis. Um novo mapa substitui o anterior.	The other screens stay available. A new map replaces the previous one.
+cópias confirmadas byte a byte	copies confirmed byte by byte
+Espaço ocupado pelas cópias	Space taken by the copies
+arquivos iguais	equal files
+cada	each
+em cópias	in copies
+Busca longa demais.	The search is too long.
+Filtro repetido	Repeated filter
+Filtro inválido	Invalid filter
+Filtro desconhecido	Unknown filter
+Use só a extensão, sem ponto, como ext:zip.	Use only the extension, without the dot, as in ext:zip.
+Os filtros são ext:, min:, max:, dias: e ultimas:.	The filters are ext:, min:, max:, dias: and ultimas:.
+Use um número inteiro, como	Use a whole number, as in
+Nenhum arquivo atende a dias: e ultimas: juntos. Reduza dias: ou aumente ultimas:.	No file can match dias: and ultimas: together. Lower dias: or raise ultimas:.
+O valor de min: é maior que o de max:.	The value of min: is higher than that of max:.
+Esta comparação usa só tamanhos. Arquivos alterados com o mesmo tamanho não aparecem. Use Integridade para conferir o conteúdo.	This comparison uses sizes only. Changed files of the same size are not shown. Use Integrity to check the contents.
+Falha interna	Internal failure
+conexão	connection
+Leitura concluída. O auxiliar de administrador já encerrou.	Reading finished. The administrator helper has already ended.
+Leitura não concluída.	Reading not finished.
+Pastas já apagadas contam na pasta que ainda existe acima delas.	Deleted folders count toward the folder above them that still exists.
+pastas apagadas sem local conhecido	deleted folders with no known location
+Para desfazer, aplique o número	To undo, apply number
+Recusado: os planos mudaram após a confirmação.	Refused: the plans changed after the confirmation.
+A lista completa exige administrador. Abra Restaurar sistema para vê-la.	The full list requires administrator rights. Open System Restore to see it.
+Última criação registrada	Last recorded creation
+O Windows pode ter removido esse ponto depois.	Windows may have removed that point since then.
+Nenhuma criação encontrada no registro de eventos.	No creation found in the event log.
+Proteção do Sistema	System Protection
+parece desligada	seems to be off
+ligada em pelo menos uma unidade	on for at least one drive
+ATENÇÃO: a Proteção do Sistema parece desligada, e o Windows deve recusar o ponto. Escolha Não e ligue antes em Proteção do sistema.	WARNING: System Protection seems to be off, and Windows should refuse the point. Choose No and turn it on first in System protection.
+Janela do Windows encerrada. Atualize Manutenção para conferir a proteção e a última criação.	Windows dialog closed. Refresh Maintenance to check the protection and the last creation.
+Digite no campo o PID do aplicativo, só o número.	Type the PID of the application in the field, numbers only.
+Recusado: este processo não pode ser alterado pelo Optimize.	Refused: Optimize cannot change this process.
+Nenhum processo acessível com esse PID. Atualize a lista e confira o número.	No accessible process with that PID. Refresh the list and check the number.
+Recusado: é um programa do Windows, de outra sessão ou aberto como administrador. O Optimize só altera aplicativos comuns.	Refused: it is a Windows program, belongs to another session or runs as administrator. Optimize only changes ordinary applications.
+Recusado: o aplicativo precisa ter uma única janela principal visível.	Refused: the application must have a single visible main window.
+O aplicativo já usa essa prioridade.	The application already uses this priority.
+O plano anterior não foi salvo. Desfaça antes de fechar o Optimize.	The previous plan was not saved. Undo before closing Optimize.

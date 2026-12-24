@@ -14,6 +14,24 @@ function field([string]$value) {
     if ($value.Length -gt 80) { return $value.Substring(0,79) + '…' }
     return $value
 }
+function state($s) {
+    switch ([string]$s) {
+        'Running' { 'em execução' }
+        'Stopped' { 'parado' }
+        'Paused' { 'pausado' }
+        { $_ -in 'Start Pending','StartPending' } { 'iniciando' }
+        { $_ -in 'Stop Pending','StopPending' } { 'parando' }
+        'Ready' { 'pronta' }
+        'Queued' { 'na fila' }
+        'Disabled' { 'desativado' }
+        'Manual' { 'manual' }
+        'Automatic' { 'automático' }
+        'Healthy' { 'íntegro' }
+        'Warning' { 'atenção' }
+        'Unhealthy' { 'com falha' }
+        default { $_ }
+    }
+}
 function entry($name,$exe,$state) {
     $script:entries += 1
     $row = "$(field $name)  ·  $(field $exe)  ·  $state"
@@ -36,7 +54,7 @@ try {
                 'Auto' { 'automático' }
                 default { 'outro' }
             }
-            entry $_.Name (filename $_.PathName) "$mode / $($_.State)"
+            entry $_.Name (filename $_.PathName) "$mode / $(state $_.State)"
         }
     "Exibidos $shown de $entries serviços visíveis."
 } catch { 'Consulta de serviços indisponível ou parcial.' }
@@ -57,7 +75,7 @@ try {
             }
         }
         if (!$names) { $names = '—' }
-        entry $task.TaskName ($names -join ', ') "$mode / $($task.State)"
+        entry $task.TaskName ($names -join ', ') "$mode / $(state $task.State)"
     }
     "Exibidas $shown de $entries tarefas visíveis."
 } catch { 'Consulta de tarefas indisponível ou parcial.' }

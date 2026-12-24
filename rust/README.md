@@ -1,6 +1,6 @@
-# Optimize 4.0 Alpha 27 • Windows x64
+# Optimize 4.0 Alpha 50 local • Windows x64
 
-Protótipo Rust em paralelo à versão 3.1. O executável portátil é Optimize-4-alpha27.exe. Não exige serviço, conta ou instalação de driver. Não transmite dados. Alguns diagnósticos abrem o Windows PowerShell sem janela e sem perfil, com consultas locais fixas. As métricas do processo principal não incluem esses processos filhos.
+Protótipo Rust em paralelo à versão 3.1. O executável portátil é Optimize-4-alpha50.exe. Não exige serviço, conta ou instalação de driver. Não transmite dados. Alguns diagnósticos abrem o Windows PowerShell sem janela e sem perfil, com consultas locais fixas. As métricas do processo principal não incluem esses processos filhos.
 
 ## Validação portátil
 
@@ -12,7 +12,7 @@ Consulte PARIDADE.md antes de comparar com a versão C#. O Opera GX aceita isola
 
 ## Filtros e monitoramento
 
-Em Processos, digite ? no filtro para ajuda. Exemplo: ram>=512 gpu>=5 escrita>=1 ordem:escrita. RAM em MiB, GPU em %, escrita de E/S em MiB/s incluindo rede. gpu=0 exige medição zero e gpu=? exige ausência. Para GPU abra Sensores e depois Processos em menos de 60 s. Para escrita atualize Processos duas vezes ou ative Ao vivo. Filtros usam valores antes do arredondamento. Consulte ALPHA27.md para validação e limitações.
+Em Processos, digite ? no filtro para ajuda. Exemplo: ram>=512 gpu>=5 escrita>=1 ordem:escrita. RAM em MiB, GPU em %, escrita de E/S em MiB/s incluindo rede. gpu=0 exige medição zero e gpu=? exige ausência. Para GPU abra Sensores e depois Processos em menos de 60 s. Para escrita atualize Processos duas vezes ou ative Ao vivo. Filtros usam valores antes do arredondamento. Consulte LONGRUN.md para validação e limitações.
 
 ## Operação
 
@@ -65,10 +65,10 @@ A interface usa Win32 e windows-sys (MIT ou Apache-2.0). A escolha reduz depend�
 
 ## Pendências para lançamento
 
-- Portar e validar as regras completas de limpeza e manutenção da 3.1. Ampliar a cobertura da quarentena, registro e restauração central, elevação sob demanda e testes de concorrência antes de qualquer remoção em massa.
-- Avaliar MFT, USN, filtros avançados, atribuição por processo e migração completa de diretórios. Explorar pasta, Comparar pastas e Registrar snapshot usam até quatro threads a partir de 16 pastas pendentes.
-- Validar sensores com outros drivers, histórico de tráfego, testes de conexão, assinatura de processos, ações de inicialização reversíveis, reparos do Windows, benchmark de GPU e limites térmicos.
-- Completar personalização, tradução, acessibilidade, testes de longa duração, instalação portátil limpa e validação em outros computadores antes da publicação.
+- Executar em máquina descartável as ações reais de limpeza, manutenção e elevação, que até aqui só foram ensaiadas com dados sintéticos ou até a confirmação.
+- Validar a migração completa de caches, que continua somente em prévia. Explorar pasta, Comparar pastas e Registrar snapshot usam até quatro threads a partir de 16 pastas pendentes.
+- Validar sensores, SMART SATA, índice NTFS, tráfego por aplicativo e benchmark de GPU em hardware real e com outros drivers.
+- Completar testes de longa duração, instalação portátil limpa e validação em outros computadores antes da publicação.
 
 ## Validação local • dezembro de 2026
 
@@ -82,3 +82,74 @@ Três aberturas alternadas, janela oculta em Windows x64. Medianas do processo p
 | Rust Alpha 24 | 9,04 MiB | 38 ms |
 
 WaitForInputIdle não mede a exibição do primeiro relatório. Não inclui processos filhos ou carga contínua. A agenda foi simulada, sem ensaio de 24 horas. A portabilidade do executável não implica que o histórico viaje com ele: dados locais ficam em LocalAppData.
+
+## Resumo do incidente
+
+Em Registrar snapshot, compare duas análises completas da mesma pasta. O relatório mostra duração, variação do espaço livre da unidade, variação lógica na raiz analisada, maiores aumentos de subpastas e crescimento dos arquivos que permaneceram entre os dez maiores, no mesmo caminho e com a mesma data de criação. A identificação é heurística. Diretórios e arquivos podem se sobrepor. Não some as duas listas. Contadores de E/S de processos não provam autoria de escrita. O formato .v2 mantém impressões dos caminhos e tamanhos e pode ler a última referência .dat da versão anterior sem sobrescrevê-la.
+
+Rede sinaliza aumento de erros e descartes locais entre consultas. Isso não mede perda de pacotes na internet.
+
+## Evidências da bandeja
+
+O monitor reconhece os eventos de exibição e clique informados pelo Windows. A ausência desses eventos não demonstra que o usuário viu o alerta. O teste manual interativo de desenvolvimento usa uma mensagem informativa isolada, sem provocar falta de espaço. A consulta monitor-status.ps1 acompanha o CSV nativo sem iniciar outra coleta. Consulte LONGRUN.md.
+
+## Verificação após transferência
+
+Em Comparar pastas, use o campo superior para a origem e o inferior para o destino. Comparar exibe o resumo de ocupação. Integridade compara os arquivos byte a byte sem alterar as pastas. Consulte ACEITACAO.md para limites e interpretação da rede e do TRIM.
+
+## Prévia de migração de caches
+
+Em Comparar pastas, deixe o destino vazio e clique em Prévia cache para ver as origens aceitas. Informe o cache local acima e uma pasta-base existente abaixo. A prévia usa as exclusões do Smart Cleaner e aponta conflitos. Não copia, reconfigura ou cria diretórios. Consulte ACEITACAO.md.
+
+## Inventário de programas
+
+Em Sistema > Programas e drivers, as possíveis duplicatas exigem nome, fabricante e versão coincidentes e locais declarados diferentes. O relatório mantém os caminhos privados. Consulte ACEITACAO.md para limites da prévia do pip, exportação e coleta.
+
+## Limpeza e Storage Monitor na Alpha 45
+
+Limpeza remove os grupos escolhidos após prévia e confirmação. Registrar snapshot aponta o caminho que cresceu, os arquivos novos ou alterados, a trajetória de até 90 dias e indícios de processo. Os limites estão em ACEITACAO.md e a comparação com a 3.1 em PARIDADE.md.
+
+## Correções da Alpha 50
+
+- Planos de energia lembra os planos vistos na troca, porque em notebooks com Modern Standby o Windows pode esconder o plano anterior. Depois de trocar, indica o número para desfazer, mesmo se o Optimize for reaberto.
+- Criar ponto avisa antes quando a Proteção do Sistema parece desligada.
+- Manutenção mostra a última criação de ponto de restauração registrada, o estado da proteção e o nome do plano de energia.
+- Processos explica por que recusou uma prioridade ou um reinício.
+
+## Correções da Alpha 49
+
+- Tarefas de administrador esperam o auxiliar terminar. Antes, qualquer pausa na resposta era tomada como encerramento e o resultado se perdia.
+- Falha do auxiliar mostra o código de saída, a duração e o erro interno, quando houver.
+- Tráfego por app conta cada conexão recusada uma vez.
+- O índice NTFS soma a atividade de pastas apagadas na pasta que ainda existe acima delas.
+- Botões de ação avisam quando outra operação está em andamento.
+
+## Correções da Alpha 48
+
+- O mapa de espaço abre em janela própria e as outras telas continuam livres. Um novo mapa substitui o anterior. Ele segue o tema e o idioma.
+- Duplicados reúne as cópias iguais em um só grupo, mostra o tamanho legível e o espaço ocupado pelas cópias, dos maiores para os menores.
+- Buscar aponta o filtro errado e como corrigir.
+- Comparar avisa que usa só tamanhos e indica Integridade para conferir o conteúdo.
+- A barra de título acompanha a troca de tema.
+
+## Correções da Alpha 47
+
+- Um clique em outra tela durante um carregamento curto entra na fila e abre em seguida. Nas demais operações o rodapé pede para aguardar.
+- Rede mostra primeiro os adaptadores físicos e omite as camadas internas do Windows, que repetem o mesmo tráfego.
+- O widget abre no canto inferior direito, sem cobrir os botões da janela. A posição escolhida continua valendo.
+- Botões sem clarão branco, rótulo Ocultar módulo inteiro, tema atualizado em Preferências e estados do Windows em português.
+
+## Novidades da Alpha 46
+
+Cada painel ganhou uma segunda linha de ações.
+
+- **Explorar pasta**: Detalhar espaço mostra o espaço alocado, os tipos de arquivo e até 1.000 maiores arquivos, com filtro por nome ou extensão. Abrir no Explorer mostra o item. Ler índice NTFS lê a tabela de arquivos e o diário de alterações, com permissão de administrador e sem gravar nada.
+- **Processos**: reiniciar um aplicativo comum pelo fechamento normal, trocar a prioridade até ele encerrar e conferir as assinaturas dos programas em execução.
+- **Inicialização**: além dos atalhos, ativa ou desativa entradas do Registro da conta atual com a mesma marca do Gerenciador de Tarefas, sem apagar a entrada. Entradas do computador inteiro são somente leitura.
+- **Sistema**: lista e troca o plano de energia. **Manutenção**: cria ponto de restauração e abre as janelas de restauração e proteção do Windows.
+- **Rede**: teste de conexão só para o endereço informado, tráfego TCP por aplicativo em 10 segundos (administrador) e histórico local de até 60 dias. UDP e QUIC não entram.
+- **Saúde dos discos**: SMART completo de discos SATA com permissão de administrador. **Benchmark**: teste curto de GPU em Direct3D 11 e limites térmicos. O teste não começa quando o Windows sinaliza limitação.
+- **Limpeza**: grupos do sistema (temporários, cache do Windows Update, Otimização de Entrega, relatórios, despejos, componentes, DNS, otimização da unidade), desmarcados por padrão.
+- **Preferências**: idioma português ou inglês, tema, cor, texto maior, módulos ocultos e widget. Ficam em %LOCALAPPDATA%\Optimize4\preferences.txt.
+
+Ações administrativas abrem este mesmo executável uma vez, com uma lista fixa de tarefas, e o auxiliar encerra ao terminar. Não há serviço nem elevação permanente. Os exemplos de filtro, como dias: e ordem:escrita, são iguais nos dois idiomas.

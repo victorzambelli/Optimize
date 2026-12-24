@@ -121,6 +121,40 @@ pub fn report(path: &Path) -> String {
     };
     format!("AUTHENTICODE    •    Assinatura incorporada\n\n{}\n\n{result}\n\nConsulta local do arquivo em disco, sem consulta online de revogação. Não verifica catálogos externos nem determina se o programa é seguro.",path.display())
 }
+/// Embedded signature of every distinct running image outside the Windows folder,
+/// whose files are normally signed by separate catalogs.
+pub fn running(stop: &dyn Fn() -> bool) -> String {
+    let windows = std::env::var("SystemRoot")
+        .unwrap_or_default()
+        .to_lowercase();
+    let mut images = std::collections::BTreeMap::<String, Vec<u32>>::new();
+    let mut unavailable = 0;
+    for pid in crate::process::names().into_keys().filter(|p| *p > 4) {
+        match crate::process::image(pid) {
+            Ok(p) => images
+                .entry(p.to_string_lossy().into_owned())
+                .or_default()
+                .push(pid),
+            Err(_) => unavailable += 1,
+        }
+    }
+    let total = images.len();
+    images.retain(|p, _| !p.to_lowercase().starts_with(&format!("{windows}\\")));
+    let (mut accepted, mut attention) = (Vec::new(), Vec::new());
+    for (path, pids) in &images {
+        if stop() {
+            return "Verificação cancelada.".into();
+        }
+        let pids: Vec<_> = pids.iter().take(6).map(u32::to_string).collect();
+        let row = format!("{path}   •   PID {}", pids.join(", "));
+        match verify(Path::new(path)) {
+            Ok(0) => accepted.push(row),
+            Ok(code) => attention.push(format!("{row}\n      {}", status(code))),
+            Err(e) => attention.push(format!("{row}\n      Consulta indisponível: {e}")),
+        }
+    }
+    format!("ASSINATURAS DOS PROCESSOS EM EXECUÇÃO\n\nExecutáveis distintos   {total}\nNa pasta do Windows, fora desta verificação   {}\nProcessos sem acesso   {unavailable}\n\nSEM CONFIRMAÇÃO   •   {}\nMuitos programas legítimos não têm assinatura incorporada. O resultado não indica se um programa é seguro.\n{}\n\nACEITAS PELA POLÍTICA LOCAL   •   {}\n{}", total - images.len(), attention.len(), attention.join("\n"), accepted.len(), accepted.join("\n"))
+}
 #[cfg(test)]
 mod tests {
     use super::*;

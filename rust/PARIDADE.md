@@ -55,3 +55,54 @@ Para cada nova raiz, validar com uma árvore temporária contendo arquivo elegí
 | Logs antigos de Roblox e Epic, arquivos diretos selecionados em Temp local e Windows | Estimativa apenas. Não representa autorização para remoção. |
 
 Os passos de FullClean não foram acionados. A existência de um destino na coleta não garante paridade de remoção. Testes de interrupção e regras constam em ALPHA27.md.
+
+## Alpha 32 | Cobertura adicional
+
+Prévia somente leitura de AMD DxCache e GLCache (nomes de shader reconhecidos, 7 dias), Teams clássico (formatos Chromium, 2 dias), Code e Cursor CachedData (nomes hexadecimais de 32, 40 e 64 caracteres, 30 dias). Não há novos destinos para quarentena nem remoção. Os totais são estimativas conservadoras.
+
+A lista do lote e cada tentativa de movimentação no cofre verificam chrome.exe, msedge.exe, brave.exe ou opera.exe conforme o perfil. Se o navegador estiver ativo ou o inventário estiver incompleto, a operação é recusada. Feche o navegador por conta própria antes de restaurar. O nome do processo pode gerar bloqueios conservadores, especialmente no Opera. A verificação representa um instante, sem exclusão mútua com a inicialização futura de aplicativos. Verificação de identidade e acesso exclusivo ao arquivo continuam necessárias. A presença do navegador não demonstra autoria de gravações.
+
+## Alpha 45 | Limpeza executável
+
+As linhas anteriores descrevem versões antigas. Situação atual das treze operações de FullClean.cs.
+
+| Identificador | Alpha 45 |
+|---|---|
+| browsers, apps, shaders | Remoção por grupo com critério de idade. Service Worker e component_crx_cache ficam de fora. |
+| temp | Nomes temporários reconhecidos com 30 dias, conforme Cleaner.cs. Sem varredura ampla. |
+| recycle | Grupo opcional, desmarcado por padrão. |
+| reports | CrashDumps de aplicativos com 30 dias. WER e despejos do sistema pela Limpeza de Disco. |
+| update, delivery | Somente pela Limpeza de Disco interativa. Não é equivalente ao esvaziamento direto do C#. |
+| cleanmgr | Abertura interativa, sem categorias gravadas no Registro. |
+| dism, dns, defrag | Disponíveis em Manutenção com confirmação e elevação. |
+| prefetch | Omitido de propósito. |
+
+Diferenças intencionais. O FullClean apaga sem idade mínima e encerra aplicativos. A versão Rust mantém a idade mínima e só pede fechamento normal.
+
+## Alpha 46 | Paridade funcional com FullClean.cs
+
+| Identificador | Alpha 46 |
+|---|---|
+| update, delivery | Grupos próprios em Limpeza, com permissão de administrador. Substitui a situação da Alpha 45. |
+| temp | Também os temporários do Windows, com idade mínima de 1 dia. |
+| reports | Relatórios de erro e despejos do sistema em grupos próprios. |
+| dism, dns, defrag | Também como grupos de Limpeza. |
+| prefetch | Disponível, desmarcado e com aviso de que não é recomendado. |
+
+As treze operações têm equivalente. Continuam as diferenças intencionais: idade mínima, prévia, confirmação e só pedido de fechamento normal. A equivalência de resultado dos grupos do sistema ainda não foi medida, porque nenhum deles foi executado de verdade.
+
+## Alpha 47
+
+Só correções de interface. A situação de paridade é a da Alpha 46.
+
+## Alpha 48
+
+Só correções de uso nas telas de arquivos. A situação de paridade é a da Alpha 46.
+
+## Alpha 49
+
+Tráfego por aplicativo, índice NTFS e SMART completo foram executados com administrador em Windows 10 com SSD NVMe. SMART em discos SATA continua sem teste.
+
+## Alpha 50
+
+Ponto de restauração, prioridade e reinício de aplicativo foram executados na Alpha 49. A volta do plano de energia falhou nela, foi corrigida aqui e executada de verdade, também depois de reabrir o aplicativo.

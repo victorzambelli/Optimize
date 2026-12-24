@@ -510,13 +510,27 @@ mod tests {
     }
 }
 
+/// Creation time, name and total bytes written by each readable process.
+pub(crate) fn writers() -> Option<BTreeMap<u32, (u64, String, u64)>> {
+    let rows = snapshot().ok()?;
+    Some(
+        rows.into_iter()
+            .filter_map(|r| Some((r.pid, (r.timing?.created, r.name, r.written?))))
+            .collect(),
+    )
+}
+
 pub fn names() -> BTreeMap<u32, String> {
+    checked_names().unwrap_or_default()
+}
+
+pub(crate) fn checked_names() -> Option<BTreeMap<u32, String>> {
     let mut names = BTreeMap::new();
     // Only enumerate the image names. No per-process handles or elevated rights.
     unsafe {
         let raw = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
         if raw as isize == -1 {
-            return names;
+            return None;
         }
         let handle = Handle(raw);
         let mut entry: ProcessEntry = std::mem::zeroed();
@@ -526,8 +540,11 @@ pub fn names() -> BTreeMap<u32, String> {
             names.insert(entry.pid, decode(&entry.name));
             ok = Process32NextW(handle.0, &mut entry);
         }
+        if std::io::Error::last_os_error().raw_os_error() != Some(18) || names.is_empty() {
+            return None; // Only ERROR_NO_MORE_FILES indicates complete enumeration.
+        }
     }
-    names
+    Some(names)
 }
 pub fn image(pid: u32) -> std::io::Result<std::path::PathBuf> {
     use std::os::windows::ffi::OsStringExt;

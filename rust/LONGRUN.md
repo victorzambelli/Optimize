@@ -1,14 +1,14 @@
-# Alpha 27 • Ensaio nativo recomendado
+# Alpha 35 local • Ensaio nativo recomendado
 
-Não inicie uma segunda execução se já houver coleta em andamento. Em PowerShell, na pasta extraída, confira o hash com ALPHA27.md. Este modo não depende de execução de scripts, elevação ou serviços.
+Não inicie uma segunda execução se já houver coleta em andamento. Em PowerShell, na pasta extraída, confira o hash com SHA256SUMS.txt. Este modo não depende de execução de scripts, elevação ou serviços.
 
 Rodada curta nativa (três leituras, cinco segundos de intervalo):
 
-    Start-Process -WindowStyle Hidden -Wait -PassThru -FilePath .\Optimize-4-alpha27.exe -ArgumentList '--monitor-check'
+    Start-Process -WindowStyle Hidden -Wait -PassThru -FilePath .\Optimize-4-alpha35.exe -ArgumentList '--monitor-check'
 
 Para 24 horas em sessão estável, use somente quando disponível:
 
-    Start-Process -WindowStyle Hidden -Wait -PassThru -FilePath .\Optimize-4-alpha27.exe -ArgumentList '--monitor-24h'
+    Start-Process -WindowStyle Hidden -Wait -PassThru -FilePath .\Optimize-4-alpha35.exe -ArgumentList '--monitor-24h'
 
 Mantenha a sessão e energia normais. Saída 0 significa coleta sem irregularidades detectadas. Saída 2 exige revisão. Não há reinício automático. Veja os CSV em %TEMP%\OptimizeFixture-*.csv. O nome da pasta de dados corresponde ao CSV sem extensão. Não remova durante a coleta. Um processo acompanha 97 amostras, separadas por 900 s. Cada amostra acrescenta um arquivo de um byte e exige crescimento de um byte após a primeira. A pasta contém apenas a última resposta e histórico horário limitado. Falha encerra a rodada. Não é o agendador da interface.
 
@@ -27,13 +27,13 @@ O ensaio mede continuidade do histórico de uma pasta descartável entre process
 Extraia o ZIP em uma pasta local de teste. Abra PowerShell nessa pasta como usuário comum. Troque o nome do executável abaixo pelo que veio no pacote.
 
 ```powershell
-.\longrun.ps1 -Exe '.\Optimize-4-alpha27.exe' -Short
+.\longrun.ps1 -Exe '.\Optimize-4-alpha35.exe' -Short
 ```
 
 Verifique o SHA-256 impresso contra o manifesto da versão. A rodada curta coleta três amostras com cinco segundos entre inícios. Para o ensaio prolongado, mantenha a sessão aberta e rode em separado:
 
 ```powershell
-.\longrun.ps1 -Exe '.\Optimize-4-alpha27.exe'
+.\longrun.ps1 -Exe '.\Optimize-4-alpha35.exe'
 ```
 
 São 97 amostras com intervalos de 900 segundos, cerca de 24 horas se não houver interrupção. O script aguarda entre coletas, sem recuperar intervalos perdidos por meio de rajadas. Não provoca suspensão. Use Ctrl+C para parar. Cada execução cria uma pasta nova em TEMP e um CSV ao lado. Guarde o caminho mostrado. Repetir o script começa outro ensaio.
@@ -49,3 +49,25 @@ São 97 amostras com intervalos de 900 segundos, cerca de 24 horas se não houve
 Teste complementar na interface: use apenas a pasta input descartável, com Monitorar ativado na tela de snapshots. Registre separadamente os horários de coletas visíveis, minimização e reabertura. A rodada por linha de comando não demonstra comportamento da bandeja ou retomada de um processo que permaneceu aberto.
 
 No modo curto cada reabertura acrescenta um arquivo de um byte e verifica o crescimento frente à coleta anterior. O aplicativo limita a previsão à série posterior à última lacuna maior que três horas.
+
+## Validação nativa da Alpha 28
+
+A coleta valida automaticamente o CSV ao terminar. Para revisar um CSV nativo local, use no PowerShell a partir da pasta do executável, ajustando o caminho absoluto sem alterar o arquivo original.
+
+    $csv = 'C:\pasta\amostras.csv'
+    $p = Start-Process -WindowStyle Hidden -Wait -PassThru -FilePath .\Optimize-4-alpha35.exe -ArgumentList '--validate-short', ('"' + $csv + '"')
+    $p.ExitCode
+
+Use --validate-24h para 97 pontos. Código 0 indica série consistente. Código 2 indica arquivo inacessível, inválido ou incompleto. Limite de 64 KiB, apenas CSV nativo. Validação de consistência não autentica a origem. Logs do script PowerShell usam outro formato.
+
+## Acompanhamento somente leitura
+
+Ao iniciar a coleta, anote o PID, StartTime.ToString('o'), caminho absoluto do executável e CSV novo em TEMP. Se já existir uma rodada, preserve-a. Quando a política local permitir scripts, consulte o progresso sem relançar o coletor.
+
+    .\monitor-status.ps1 -Csv $csv -CollectorId $collectorId -Started $started -Exe $exe
+
+O script compara o PID, caminho e início exato com o processo atual. O primeiro ponto precisa estar a até 10 segundos do início informado. A consulta não autentica o log. Um processo sem confirmação exige investigação antes de qualquer nova coleta. O estado overdue indica atraso acima de 22 min 30 s. O estado review indica anomalias. Em await-native-validation confirme a procedência, aguarde o término e use --validate-24h no CSV original com o executável da coleta. Uma série consistente não prova suspensão ou entrega de notificações.
+
+## Ensaio separado da interface
+
+No repositório de desenvolvimento, execute timer-test.ps1 -DistributionExe com o caminho absoluto do portátil. O teste usa perfil local descartável, uma cópia de dados sintéticos, temporizador de 15 minutos e janela minimizada. Não restaure a janela durante a prova. Sem argumento, o script usa o binário debug com intervalo acelerado. Registro do ícone, posição, aceite da notificação, evento de exibição pelo Windows e confirmação visual são evidências distintas.
