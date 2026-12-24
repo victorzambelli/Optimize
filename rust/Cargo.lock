@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "optimize"
-version = "4.0.0-alpha.50"
+version = "4.0.0-alpha.51"
 dependencies = [
  "windows-sys",
 ]

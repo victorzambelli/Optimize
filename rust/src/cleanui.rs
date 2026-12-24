@@ -110,7 +110,15 @@ pub unsafe fn layout(h: HWND, state: isize, width: i32, bottom: i32) -> Option<i
     Some(130 + height + 8)
 }
 
+/// The list is being built, so its changes are not choices of the user.
+static FILLING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 pub unsafe fn fill(h: HWND) {
+    FILLING.store(true, std::sync::atomic::Ordering::Relaxed);
+    fill_rows(h);
+    FILLING.store(false, std::sync::atomic::Ordering::Relaxed);
+}
+unsafe fn fill_rows(h: HWND) {
     let list = GetDlgItem(h, LIST);
     SendMessageW(list, LVM_DELETEALLITEMS, 0, 0);
     for (row, data) in clean::rows().into_iter().enumerate() {
@@ -133,7 +141,7 @@ pub unsafe fn fill(h: HWND) {
         // State image 2 is checked, 1 is unchecked.
         let item = LVITEMW {
             stateMask: LVIS_STATEIMAGEMASK,
-            state: if data.suggested { 2 << 12 } else { 1 << 12 },
+            state: if data.marked { 2 << 12 } else { 1 << 12 },
             ..std::mem::zeroed()
         };
         SendMessageW(
@@ -164,6 +172,10 @@ pub unsafe fn notify(h: HWND, data: isize) {
     {
         let change = &*(data as *const NMLISTVIEW);
         if (change.uNewState ^ change.uOldState) & LVIS_STATEIMAGEMASK != 0 {
+            if !FILLING.load(std::sync::atomic::Ordering::Relaxed) && change.iItem >= 0 {
+                let on = (change.uNewState & LVIS_STATEIMAGEMASK) >> 12 == 2;
+                clean::mark(change.iItem as usize, on);
+            }
             set(h, 19, &clean::selected(mask(h)));
         }
     }

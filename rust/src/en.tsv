@@ -1463,3 +1463,7 @@ Recusado: é um programa do Windows, de outra sessão ou aberto como administrad
 Recusado: o aplicativo precisa ter uma única janela principal visível.	Refused: the application must have a single visible main window.
 O aplicativo já usa essa prioridade.	The application already uses this priority.
 O plano anterior não foi salvo. Desfaça antes de fechar o Optimize.	The previous plan was not saved. Undo before closing Optimize.
+PASTAS GRANDES E PARADAS EM TEMPORÁRIOS	LARGE IDLE TEMPORARY FOLDERS
+O Optimize não apaga estas pastas. Confira o conteúdo em Explorar pasta antes de decidir.	Optimize does not delete these folders. Check the content in Explore folder before deciding.
+sem arquivos novos há	no new files for
+só para revisão	for review only

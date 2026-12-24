@@ -3,6 +3,7 @@
 //! an exclusive handle, and that same handle is the one marked for deletion.
 use super::*;
 use std::{
+    collections::BTreeSet,
     os::windows::{
         fs::OpenOptionsExt,
         io::{AsRawHandle, RawHandle},
@@ -50,20 +51,20 @@ struct Group {
     label: &'static str,
     note: &'static str,
     kind: Kind,
-    /// Marked by default after the preview. Optional groups need a deliberate choice.
-    suggested: bool,
+    /// One known application, which may be closed and reopened when the user asks for it.
+    single: bool,
     processes: &'static [&'static str],
     roots: Vec<(PathBuf, Policy)>,
 }
 
 impl Group {
-    fn new(label: &'static str, suggested: bool, processes: &'static [&'static str]) -> Self {
+    fn new(label: &'static str, single: bool, processes: &'static [&'static str]) -> Self {
         Self {
             key: "",
             label,
             note: "",
             kind: Kind::Files,
-            suggested,
+            single,
             processes,
             roots: Vec::new(),
         }
@@ -695,7 +696,11 @@ pub fn analyze() -> String {
             found.push(scan(group, &rules, names.as_ref(), &stopped));
         }
     }
-    let text = summary(&found, skipped);
+    let review = review(&idle_folders(&local.join("Temp"), &rules, &stopped));
+    if stopped() {
+        return "Análise cancelada. Nada foi removido.".into();
+    }
+    let text = summary(&found, skipped, &review);
     if !found.is_empty() {
         *plan() = Some(Plan {
             at: Instant::now(),
@@ -707,9 +712,82 @@ pub fn analyze() -> String {
     text
 }
 
-fn summary(found: &[Found], skipped: usize) -> String {
+const IDLE_DAYS: u64 = 7;
+const IDLE_BYTES: u64 = 100 << 20;
+/// First-level temporary folders that are large and have had no new file for a week.
+/// For review only: these paths never enter the plan. Returns bytes, days and path.
+fn idle_folders(
+    temp: &Path,
+    rules: &[String],
+    stop: &dyn Fn() -> bool,
+) -> Vec<(u64, u64, PathBuf)> {
+    let mut out = Vec::new();
+    if excluded(rules, temp) || !matches!(safe_root(temp), Ok(true)) {
+        return out;
+    }
+    for dir in fs::read_dir(temp).into_iter().flatten().flatten() {
+        if let Some((bytes, days)) = idle(&dir, rules, stop) {
+            if bytes >= IDLE_BYTES {
+                out.push((bytes, days, dir.path()));
+            }
+        }
+    }
+    out.sort_by_key(|f| std::cmp::Reverse(f.0));
+    out.truncate(5);
+    out
+}
+/// Total size and days since the newest file. None when recent, unreadable or excluded.
+fn idle(dir: &fs::DirEntry, rules: &[String], stop: &dyn Fn() -> bool) -> Option<(u64, u64)> {
+    const REPARSE: u32 = 0x400;
+    let folder = |m: &fs::Metadata| m.is_dir() && m.file_attributes() & REPARSE == 0;
+    dir.metadata().ok().filter(folder)?;
+    let mut pending = vec![dir.path()];
+    let (mut bytes, mut newest, mut seen) = (0u64, u64::MAX, 0usize);
+    while let Some(path) = pending.pop() {
+        if excluded(rules, &path) {
+            return None;
+        }
+        for entry in fs::read_dir(path).ok()? {
+            seen += 1;
+            if stop() || seen > ITEM_LIMIT {
+                return None;
+            }
+            let entry = entry.ok()?;
+            let m = entry.metadata().ok()?;
+            if folder(&m) {
+                pending.push(entry.path());
+            } else if m.is_file() {
+                for time in [m.modified(), m.created()] {
+                    let age = time.ok()?.elapsed().ok()?.as_secs() / 86400;
+                    if age < IDLE_DAYS {
+                        return None;
+                    }
+                    newest = newest.min(age);
+                }
+                bytes += m.len();
+            }
+        }
+    }
+    Some((bytes, newest))
+}
+fn review(folders: &[(u64, u64, PathBuf)]) -> String {
+    if folders.is_empty() {
+        return String::new();
+    }
+    let mut out = String::from("\nPASTAS GRANDES E PARADAS EM TEMPORÁRIOS   •   só para revisão\nO Optimize não apaga estas pastas. Confira o conteúdo em Explorar pasta antes de decidir.\n");
+    for (bytes, days, path) in folders {
+        out.push_str(&format!(
+            "{}   {}   sem arquivos novos há {days} dias\n",
+            size(*bytes),
+            path.display()
+        ));
+    }
+    out
+}
+
+fn summary(found: &[Found], skipped: usize, review: &str) -> String {
     if found.is_empty() {
-        return format!("Nada para limpar com os critérios atuais. {skipped} entradas inacessíveis ou protegidas.");
+        return format!("Nada para limpar com os critérios atuais. {skipped} entradas inacessíveis ou protegidas.\n{review}");
     }
     let mut out = String::from("PRÉVIA • nada foi removido\nMarque os grupos, desmarque Bloquear alterações e escolha Limpar selecionados.\nA remoção é definitiva e libera espaço. Para guardar uma cópia reversível, use a quarentena em Smart Cleaner.\n\n");
     for f in found {
@@ -758,6 +836,7 @@ fn summary(found: &[Found], skipped: usize) -> String {
             ));
         }
     }
+    out.push_str(review);
     out.push_str(&format!(
         "\nEntradas inacessíveis ou protegidas: {skipped}\nExclusões: %LOCALAPPDATA%/Optimize4/exclusions.txt • um caminho por linha.\nPreservados: cookies, sessões, senhas, históricos, favoritos, tokens e arquivos recentes. A prévia vale por 10 minutos."
     ));
@@ -782,7 +861,30 @@ fn count(f: &Found) -> usize {
 
 pub struct Row {
     pub columns: [String; 4],
-    pub suggested: bool,
+    pub marked: bool,
+}
+/// Groups marked by the user since the program started, by label.
+static MARKS: Mutex<Option<BTreeSet<String>>> = Mutex::new(None);
+fn marks() -> std::sync::MutexGuard<'static, Option<BTreeSet<String>>> {
+    MARKS.lock().unwrap_or_else(|e| e.into_inner())
+}
+/// Follows one box toggled by the user.
+pub fn mark(row: usize, on: bool) {
+    let guard = plan();
+    let Some(f) = guard.as_ref().and_then(|p| p.found.get(row)) else {
+        return;
+    };
+    let mut marks = marks();
+    let set = marks.get_or_insert_with(|| crate::prefs::get().clean.unwrap_or_default());
+    if on {
+        set.insert(f.group.label.into());
+    } else {
+        set.remove(f.group.label);
+    }
+}
+/// Only a choice of the user marks a group: in this session or in the last confirmed run.
+fn premarked(f: &Found, choice: &BTreeSet<String>) -> bool {
+    f.busy.is_none() && f.group.kind != Kind::RecycleBin && choice.contains(f.group.label)
 }
 /// One line per group of the current preview, in the order used by the masks.
 pub fn rows() -> Vec<Row> {
@@ -790,7 +892,10 @@ pub fn rows() -> Vec<Row> {
     let Some(p) = guard.as_ref().filter(|p| p.at.elapsed() < EXPIRES) else {
         return Vec::new();
     };
-    let saved = crate::prefs::get().clean;
+    let choice = marks()
+        .clone()
+        .or_else(|| crate::prefs::get().clean)
+        .unwrap_or_default();
     p.found
         .iter()
         .map(|f| Row {
@@ -809,12 +914,7 @@ pub fn rows() -> Vec<Row> {
                     (None, _) => f.group.note.into(),
                 },
             ],
-            // Earlier choices are remembered, except emptying the Recycle Bin.
-            suggested: f.busy.is_none()
-                && f.group.kind != Kind::RecycleBin
-                && saved
-                    .as_ref()
-                    .map_or(f.group.suggested, |s| s.contains(f.group.label)),
+            marked: premarked(f, &choice),
         })
         .collect()
 }
@@ -877,7 +977,7 @@ fn open_apps(
     let mut manual = Vec::new();
     for f in list.iter().filter(|f| f.group.busy(Some(names)).is_some()) {
         // Installers and shared groups are never closed on the user's behalf.
-        let single = f.group.suggested;
+        let single = f.group.single;
         match find(names, f.group.processes).filter(|_| single) {
             Some(target) => {
                 if !restarts.iter().any(|(t, _)| *t == target) {
@@ -1190,6 +1290,60 @@ fn report(total: &Outcome, free: Option<(u64, u64)>, lines: &str, cancelled: boo
 mod tests {
     use super::*;
     #[test]
+    fn only_the_user_marks_a_group() {
+        let found = |kind, busy: Option<&str>| Found {
+            group: Group {
+                kind,
+                ..Group::new("Chrome", true, CHROME)
+            },
+            items: Vec::new(),
+            logical: 0,
+            allocated: 0,
+            skipped: 0,
+            busy: busy.map(Into::into),
+            recycled: None,
+        };
+        let none = BTreeSet::new();
+        let chrome = BTreeSet::from(["Chrome".to_string()]);
+        // An application that has just been closed stays unmarked.
+        assert!(!premarked(&found(Kind::Files, None), &none));
+        assert!(premarked(&found(Kind::Files, None), &chrome));
+        assert!(!premarked(&found(Kind::Files, Some("aberto")), &chrome));
+        assert!(!premarked(&found(Kind::RecycleBin, None), &chrome));
+    }
+    #[test]
+    fn idle_folders_are_only_reported() {
+        let base = std::env::temp_dir().join(format!("opt-idle-{}", std::process::id()));
+        let file = |rel: &str, days: u64, bytes: u64| {
+            let path = base.join(rel);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            let f = fs::File::create(&path).unwrap();
+            f.set_len(bytes).unwrap();
+            let t = std::time::SystemTime::now() - Duration::from_secs(days * 86400 + 60);
+            use std::os::windows::fs::FileTimesExt;
+            f.set_times(
+                fs::FileTimes::new()
+                    .set_modified(t)
+                    .set_created(t)
+                    .set_accessed(t),
+            )
+            .unwrap();
+        };
+        file("old/a/frame.jpg", 12, IDLE_BYTES);
+        file("mixed/a.bin", 12, IDLE_BYTES);
+        file("mixed/sub/new.bin", 1, 1);
+        file("small/a.bin", 12, 5);
+        file("loose.bin", 12, IDLE_BYTES);
+        let list = idle_folders(&base, &[], &|| false);
+        let kept = base.join("old/a/frame.jpg").exists();
+        let excluded = idle_folders(&base, &[normalized(&base.join("old"))], &|| false);
+        let stopped = idle_folders(&base, &[], &|| true);
+        fs::remove_dir_all(&base).unwrap();
+        assert_eq!(list, [(IDLE_BYTES, 12, base.join("old"))]);
+        assert!(kept && excluded.is_empty() && stopped.is_empty());
+        assert!(review(&list).contains("há 12 dias") && review(&[]).is_empty());
+    }
+    #[test]
     fn system_groups_are_explicit_and_bounded() {
         let groups = system_catalog(Path::new(r"C:\Windows"), Path::new(r"C:\ProgramData"));
         let keys: Vec<_> = groups.iter().map(|g| g.key).collect();
@@ -1201,7 +1355,7 @@ mod tests {
             ]
         );
         for g in &groups {
-            assert!(!g.suggested && g.kind == Kind::System && system_key(g.key));
+            assert!(!g.single && g.kind == Kind::System && system_key(g.key));
             for (root, policy) in &g.roots {
                 assert!(*policy == Policy::System);
                 // Always a named leaf, never the Windows or ProgramData folder itself.
@@ -1460,7 +1614,7 @@ mod tests {
             assert_eq!(paths, wanted, "{}", f.group.label);
             assert!(f.allocated >= f.logical && f.busy.is_none());
         }
-        let text = summary(&list, 0);
+        let text = summary(&list, 0, "");
         assert!(text.contains("nada foi removido") && text.contains("Chrome"));
     }
 

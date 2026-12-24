@@ -1,4 +1,4 @@
-# Optimize 4.0 Alpha 50 | Validação local
+# Optimize 4.0 Alpha 51 | Validação local
 
 ## Segurança comparada com C# 3.1
 
@@ -198,3 +198,16 @@ Duplicados para em 100 cópias ou 4 GiB lidos e avisa que a análise é parcial.
 ### Energia, teste real na Alpha 50
 
 Notebook com Windows 10 e Modern Standby, com autorização. Alto desempenho para Equilibrado, fechamento do Optimize, nova abertura e volta para Alto desempenho, tudo pelo Optimize e conferido com powercfg e eventos do Windows. Logo após a troca, powercfg /list também deixou de mostrar o plano anterior. Os planos vistos na troca ficam em preferences.txt.
+
+### Limpeza, primeiro teste real na Alpha 50
+
+Notebook com Windows 10, com autorização para dois grupos. Edge com 1.094 itens e GitHub Desktop com 16. Removidos 1.110 de 1.110, 137,7 MiB em disco, nenhum ignorado. O inventário antes e depois mostrou remoções só em pastas de cache, nenhum item com menos de dois dias e nenhum outro arquivo alterado. Cookies, senhas, histórico e preferências do Edge continuaram presentes. Os dois programas abriram depois. Grupos de administrador, Lixeira e Fechar e reabrir apps não foram executados.
+
+## Alpha 51 local
+
+| Item | Verificado |
+|---|---|
+| Marcação dos grupos | Teste da regra e ensaio com dados sintéticos. Sem escolha anterior nada vem marcado |
+| Pastas paradas em temporários | Teste com pasta antiga, mista, pequena, excluída e cancelamento. Nenhuma remoção |
+
+Correção de registro: os ensaios de interface em português e inglês citados para as Alphas 49 e 50 usaram um executável da Alpha 48. Foram refeitos na Alpha 51, com a versão conferida, sem erros. Suíte e smoke test das versões anteriores usaram os executáveis corretos.

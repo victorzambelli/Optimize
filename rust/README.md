@@ -1,6 +1,6 @@
-# Optimize 4.0 Alpha 50 local • Windows x64
+# Optimize 4.0 Alpha 51 local • Windows x64
 
-Protótipo Rust em paralelo à versão 3.1. O executável portátil é Optimize-4-alpha50.exe. Não exige serviço, conta ou instalação de driver. Não transmite dados. Alguns diagnósticos abrem o Windows PowerShell sem janela e sem perfil, com consultas locais fixas. As métricas do processo principal não incluem esses processos filhos.
+Protótipo Rust em paralelo à versão 3.1. O executável portátil é Optimize-4-alpha51.exe. Não exige serviço, conta ou instalação de driver. Não transmite dados. Alguns diagnósticos abrem o Windows PowerShell sem janela e sem perfil, com consultas locais fixas. As métricas do processo principal não incluem esses processos filhos.
 
 ## Validação portátil
 
@@ -108,6 +108,11 @@ Em Sistema > Programas e drivers, as possíveis duplicatas exigem nome, fabrican
 ## Limpeza e Storage Monitor na Alpha 45
 
 Limpeza remove os grupos escolhidos após prévia e confirmação. Registrar snapshot aponta o caminho que cresceu, os arquivos novos ou alterados, a trajetória de até 90 dias e indícios de processo. Os limites estão em ACEITACAO.md e a comparação com a 3.1 em PARIDADE.md.
+
+## Correções da Alpha 51
+
+- Limpeza só marca grupos escolhidos por você, nesta sessão ou na última limpeza confirmada. Um aplicativo que acabou de ser fechado não é mais marcado sozinho.
+- A prévia lista até cinco pastas de temporários com pelo menos 100 MiB e sem arquivos novos há uma semana. É só para revisão. O Optimize não apaga essas pastas.
 
 ## Correções da Alpha 50
 

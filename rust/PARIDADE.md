@@ -106,3 +106,7 @@ Tráfego por aplicativo, índice NTFS e SMART completo foram executados com admi
 ## Alpha 50
 
 Ponto de restauração, prioridade e reinício de aplicativo foram executados na Alpha 49. A volta do plano de energia falhou nela, foi corrigida aqui e executada de verdade, também depois de reabrir o aplicativo.
+
+## Alpha 51
+
+A primeira limpeza real, com dois grupos, foi feita na Alpha 50. A partir da Alpha 51 nenhum grupo vem marcado antes de uma escolha do usuário.
