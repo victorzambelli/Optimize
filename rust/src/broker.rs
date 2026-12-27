@@ -55,9 +55,7 @@ fn allowed(task: &str) -> bool {
     match task.split_once(':') {
         None => matches!(task, "net" | "smart"),
         Some(("ntfs", d)) => d.len() == 1 && d.as_bytes()[0].is_ascii_uppercase(),
-        Some(("clean", keys)) => {
-            !keys.is_empty() && keys.split(',').all(crate::cleaner::clean::system_key)
-        }
+        Some(("clean", keys)) => crate::cleaner::clean::valid_system_requests(keys),
         _ => false,
     }
 }
@@ -341,8 +339,8 @@ mod tests {
             "net",
             "smart",
             "ntfs:C",
-            "clean:update",
-            "clean:reports,dns",
+            "clean:dns",
+            "clean:reports=1111111111111111111111111111111111111111111111111111111111111111,dns",
         ] {
             assert!(allowed(ok), "{ok}");
         }
@@ -354,6 +352,11 @@ mod tests {
             r"ntfs:C:\",
             "clean:",
             "clean:x",
+            "clean:update",
+            "clean:reports,dns",
+            "clean:reports=123",
+            "clean:dns=",
+            "clean:dns,dns",
             "clean:update,",
             "clean:update dns",
             "run:cmd",

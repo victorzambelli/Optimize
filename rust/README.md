@@ -1,6 +1,8 @@
-# Optimize 4.0.0 • Windows x64
+# Optimize 4.0.1 • Windows x64
 
 O executável portátil Optimize.exe usa a interface nativa do Windows. Não exige serviço, conta ou instalação de driver. Não transmite dados. Alguns diagnósticos abrem o Windows PowerShell sem janela e sem perfil, com consultas locais fixas. As métricas do processo principal não incluem esses processos filhos.
+
+Consulte o [aviso de segurança da versão 4.0.1](RELEASE-4.0.1.md).
 
 ## Validação portátil
 

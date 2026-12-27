@@ -306,6 +306,98 @@ fn system_catalog(windows: &Path, data: &Path) -> Vec<Group> {
         ),
     ]
 }
+/// The elevated scan can see more files than the caller. Bind each disk
+/// operation to the exact identities shown in the preview. This digest is
+/// a consistency check, not authentication of the caller or file contents.
+fn inventory_id(found: &Found) -> Option<String> {
+    use std::{
+        os::windows::ffi::OsStrExt,
+        ptr::{null, null_mut},
+    };
+    use windows_sys::Win32::Security::Cryptography::*;
+    if found.items.is_empty() || found.items.len() >= ITEM_LIMIT {
+        return None;
+    }
+    struct Hash(BCRYPT_ALG_HANDLE, BCRYPT_HASH_HANDLE);
+    impl Drop for Hash {
+        fn drop(&mut self) {
+            // SAFETY: the handles were initialized by BCrypt below.
+            unsafe {
+                if !self.1.is_null() {
+                    BCryptDestroyHash(self.1);
+                }
+                if !self.0.is_null() {
+                    BCryptCloseAlgorithmProvider(self.0, 0);
+                }
+            }
+        }
+    }
+    let mut items: Vec<_> = found.items.iter().collect();
+    items.sort_unstable_by(|a, b| a.path.as_os_str().cmp(b.path.as_os_str()));
+    let mut hash = Hash(null_mut(), null_mut());
+    let mut output = [0u8; 32];
+    // SAFETY: Windows owns the hash object. All buffers outlive the calls.
+    unsafe {
+        if BCryptOpenAlgorithmProvider(&mut hash.0, BCRYPT_SHA256_ALGORITHM, null(), 0) < 0
+            || BCryptCreateHash(hash.0, &mut hash.1, null_mut(), 0, null(), 0, 0) < 0
+        {
+            return None;
+        }
+        let mut row = Vec::new();
+        for item in items {
+            row.clear();
+            row.extend(
+                item.path
+                    .as_os_str()
+                    .encode_wide()
+                    .chain([0])
+                    .flat_map(u16::to_le_bytes),
+            );
+            let s = item.stamp;
+            row.extend(s.volume.to_le_bytes());
+            row.extend(s.id.to_le_bytes());
+            row.extend(s.size.to_le_bytes());
+            row.extend(s.created.to_le_bytes());
+            row.extend(s.modified.to_le_bytes());
+            row.extend(s.changed.to_le_bytes());
+            row.extend(item.allocated.to_le_bytes());
+            if BCryptHashData(hash.1, row.as_ptr(), row.len().try_into().ok()?, 0) < 0 {
+                return None;
+            }
+        }
+        if BCryptFinishHash(hash.1, output.as_mut_ptr(), 32, 0) < 0 {
+            return None;
+        }
+    }
+    Some(output.iter().map(|x| format!("{x:02x}")).collect())
+}
+fn system_request(f: &Found) -> Option<String> {
+    if f.group.roots.is_empty() {
+        return Some(f.group.key.to_owned());
+    }
+    Some(format!("{}={}", f.group.key, inventory_id(f)?))
+}
+pub fn valid_system_requests(keys: &str) -> bool {
+    let mut seen = BTreeSet::new();
+    let catalog = system_catalog(Path::new(""), Path::new(""));
+    keys.split(',').all(|entry| {
+        let (key, id) = entry.split_once('=').unwrap_or((entry, ""));
+        let Some(group) = catalog.iter().find(|g| g.key == key) else {
+            return false;
+        };
+        seen.insert(key)
+            && if group.roots.is_empty() {
+                entry == key
+            } else {
+                id.len() == 64 && id.bytes().all(|c| c.is_ascii_hexdigit())
+            }
+    })
+}
+fn approved_inventory(found: &Found, expected: &str) -> bool {
+    inventory_id(found).is_some_and(|actual| actual == expected)
+}
+
+#[cfg(test)]
 pub fn system_key(key: &str) -> bool {
     !key.is_empty()
         && system_catalog(Path::new(""), Path::new(""))
@@ -1086,11 +1178,18 @@ pub fn execute(mask: u64, owner: usize) -> String {
         // Helper processes leave shortly after the main window.
         std::thread::sleep(Duration::from_secs(2));
     }
-    let keys: Vec<_> = list
-        .iter()
-        .filter(|f| f.group.kind == Kind::System)
-        .map(|f| f.group.key)
-        .collect();
+    let mut keys = Vec::new();
+    for f in list.iter().filter(|f| f.group.kind == Kind::System) {
+        if let Some(request) = system_request(f) {
+            keys.push(request);
+        } else {
+            total.ignore("sem inventário verificável", 1);
+            lines.push_str(&format!(
+                "{}   •   sem inventário verificável. Nada removido.\n",
+                f.group.label
+            ));
+        }
+    }
     for f in list.into_iter().filter(|f| f.group.kind != Kind::System) {
         let out = if f.group.kind == Kind::RecycleBin {
             empty_bin(f)
@@ -1143,13 +1242,19 @@ pub fn system(keys: &str, out: &crate::broker::Report) {
         );
         return;
     };
-    let keys: Vec<_> = keys.split(',').collect();
+    if !valid_system_requests(keys) {
+        return;
+    }
+    let keys: BTreeMap<_, _> = keys
+        .split(',')
+        .map(|entry| entry.split_once('=').unwrap_or((entry, "")))
+        .collect();
     let stop = || out.stopped();
     let names = crate::process::checked_names;
     for group in system_catalog(&windows, &data) {
-        if !keys.contains(&group.key) {
+        let Some(expected) = keys.get(group.key) else {
             continue;
-        }
+        };
         if stop() {
             return;
         }
@@ -1175,6 +1280,14 @@ pub fn system(keys: &str, out: &crate::broker::Report) {
             (_, "dns") => tool(label, &windows, "ipconfig.exe", &["/flushdns"]),
             (_, "defrag") => tool(label, &windows, "defrag.exe", &[&drive(&windows), "/O"]),
             (_, key) => {
+                let found = scan(group, &rules, names().as_ref(), &stop);
+                if stop() {
+                    return;
+                }
+                if !approved_inventory(&found, expected) {
+                    out.text(&format!("{label}   •   prévia alterada ou indisponível. Nada removido. Analise novamente."));
+                    continue;
+                }
                 // Both guards start the services again at the end of this step.
                 let services: &[&str] = if key == "update" {
                     &["wuauserv", "bits"]
@@ -1186,7 +1299,6 @@ pub fn system(keys: &str, out: &crate::broker::Report) {
                 match paused {
                     Err(reason) => format!("{label}   •   ignorado   •   {reason}"),
                     Ok(_guards) => {
-                        let found = scan(group, &rules, names().as_ref(), &stop);
                         let result = clean(&found, &rules, &names, &stop);
                         out.total([result.removed as u64, result.logical, result.allocated]);
                         let mut text = describe(label, &result);
@@ -1387,6 +1499,47 @@ mod tests {
         assert!(!system_key("") && !system_key("Temp"));
         assert!(!Policy::System.matches("desktop.ini") && Policy::System.matches("a.cab"));
         assert_eq!(drive(Path::new(r"C:\Windows")), "C:");
+    }
+
+    #[test]
+    fn review_preview_scope_change() {
+        let lab = Lab::new();
+        let preview_file = lab.file("Windows/Temp/first.tmp", 3);
+        let inventory = || {
+            let win = lab.0.join("Windows");
+            let g = system_catalog(&win, &lab.0)
+                .into_iter()
+                .find(|g| g.key == "wintemp")
+                .unwrap();
+            assert!(g.roots.iter().all(|(root, _)| root.starts_with(&lab.0)));
+            scan(g, &[], Some(&idle()), &|| false)
+        };
+        let before = inventory();
+        assert_eq!((before.items.len(), before.logical), (1, 5000));
+        let expected = inventory_id(&before).unwrap();
+        assert!(approved_inventory(&inventory(), &expected));
+        assert!(valid_system_requests(&system_request(&before).unwrap()));
+        let later_file = lab.file("Windows/Temp/second.tmp", 3);
+        let after = inventory();
+        assert_eq!((after.items.len(), after.logical), (2, 10000));
+        assert!(!approved_inventory(&after, &expected));
+        let second = inventory_id(&after).unwrap();
+        let mut changed = inventory();
+        changed.items.reverse();
+        assert!(approved_inventory(&changed, &second));
+        changed.items[0].stamp.id ^= 1;
+        assert!(!approved_inventory(&changed, &second));
+        let mut changed = inventory();
+        changed.items[0].stamp.modified += 1;
+        assert!(!approved_inventory(&changed, &second));
+        let mut changed = inventory();
+        changed.items[0].path = lab.0.join("other");
+        assert!(!approved_inventory(&changed, &second));
+        assert!(!approved_inventory(&before, &second));
+        changed.items.clear();
+        assert!(system_request(&changed).is_none());
+        assert!(preview_file.exists() && later_file.exists());
+        println!("preview=1/5000; second inventory=2/10000; both retained; no cleaning invoked");
     }
     #[test]
     fn system_folder_keeps_recent_files_and_folders() {

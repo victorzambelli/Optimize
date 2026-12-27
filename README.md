@@ -1,10 +1,12 @@
-# Optimize 4.0.0
+# Optimize 4.0.1
 
 Aplicativo portátil de diagnóstico, monitoramento e limpeza para Windows x64, escrito em Rust.
 
 ## Download
 
-Abra [Releases](https://github.com/victorzambelli/Optimize/releases) e procure **Optimize 4.0.0**. Extraia o ZIP em uma pasta própria, leia o arquivo LEIA-ME.txt e abra o Optimize.exe como usuário comum. Confira o número 4.0.0 na janela. O executável não é assinado.
+**Aviso de segurança.** Uma detecção comportamental do Microsoft Defender relatada na 4.0.0 segue em investigação. Ainda não há confirmação de resolução na 4.0.1. Mantenha o antivírus ativo e respeite a quarentena.
+
+Consulte as [notas da versão](rust/RELEASE-4.0.1.md) e a [página da 4.0.1](https://github.com/victorzambelli/Optimize/releases/tag/v4.0.1). O ZIP portátil contém o executável sem assinatura digital, LEIA-ME.txt e SHA256SUMS.txt.
 
 ## Primeiros passos
 
@@ -18,7 +20,7 @@ A remoção de arquivos é definitiva. Antes de fechar aplicativos, salve o trab
 
 ## Compilação da versão 4.0
 
-Com a ferramenta Rust para Windows x64, entre em [rust](rust/) e execute `cargo build --release --locked`. Consulte o [guia da interface](rust/README.md) e as [notas da versão](rust/RELEASE-4.0.0.md).
+Com a ferramenta Rust para Windows x64, entre em [rust](rust/) e execute `cargo build --release --locked`. Consulte o [guia da interface](rust/README.md) e as [notas da versão](rust/RELEASE-4.0.1.md).
 
 ---
 
