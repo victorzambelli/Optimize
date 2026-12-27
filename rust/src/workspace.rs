@@ -84,17 +84,18 @@ pub unsafe fn layout(h: HWND) {
     } else {
         0
     };
-    p.at(16, 0, 15, w - 164 - right, 41);
+    let tools = w - frame::buttons(h, width, pad);
+    p.at(16, 0, 15, tools - 164 - right, 41);
     if !dashboard {
-        p.at(17, w - 151, 16, 70, 33);
-        p.at(18, w - 74, 16, 74, 33);
+        p.at(17, tools - 151, 16, 70, 33);
+        p.at(18, tools - 74, 16, 74, 33);
     }
     if busy {
-        p.at(22, w - 263, 16, 104, 33);
+        p.at(22, tools - 263, 16, 104, 33);
     } else if live {
-        p.at(15, w - 254, 20, 96, 26);
+        p.at(15, tools - 254, 20, 96, 26);
     } else if active == 2 {
-        p.at(23, w - 258, 20, 104, 26);
+        p.at(23, tools - 258, 20, 104, 26);
     }
     if lock {
         p.at(21, w - 171, bottom - 42, 171, 27);
@@ -110,7 +111,7 @@ pub unsafe fn layout(h: HWND) {
         p.y += 47;
     }
     if dashboard {
-        let size = (bottom * 40 / 100).clamp(212, 345);
+        let size = (bottom * 39 / 100).clamp(212, 320);
         p.at(20, 0, p.y, w, size);
         InvalidateRect(GetDlgItem(h, 20), nil(), 1);
         p.y += size + 12;
@@ -237,7 +238,7 @@ pub unsafe fn layout(h: HWND) {
     if dashboard {
         ShowWindow(GetDlgItem(h, facts::ID), SW_HIDE);
         set(h, 186, toggle_label(h));
-        place(h, 186, x + w - 151, 16, 151, 33);
+        place(h, 186, x + tools - 151, 16, 151, 33);
         let hidden = prefs::get().hidden;
         let choices: Vec<_> = (188..=190)
             .filter(|&id| !hidden.contains(&task(id).2))
@@ -256,7 +257,8 @@ pub unsafe fn layout(h: HWND) {
         place(h, 185, x, p.y, w, 30);
         p.y += 37;
         if count > 0 {
-            let gap = 9;
+            let tiled = count == 3 && w >= 675 && report_bottom - p.y >= 160;
+            let gap = if tiled { 14 } else { 9 };
             let step = ((report_bottom - p.y + gap) / count).min(100);
             for (i, id) in choices.into_iter().enumerate() {
                 let (title, desc, _) = task(id);
@@ -265,7 +267,19 @@ pub unsafe fn layout(h: HWND) {
                     id as i32,
                     &format!("{} • {}", i18n::tr(title), i18n::tr(desc)),
                 );
-                place(h, id as i32, x, p.y + i as i32 * step, w, step - gap);
+                if tiled {
+                    let stride = (w + gap) / count;
+                    place(
+                        h,
+                        id as i32,
+                        x + i as i32 * stride,
+                        p.y,
+                        stride - gap,
+                        (report_bottom - p.y - 4).min(234),
+                    );
+                } else {
+                    place(h, id as i32, x, p.y + i as i32 * step, w, step - gap);
+                }
             }
         }
         p.at(19, 0, bottom - 43, w, 42);

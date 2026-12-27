@@ -8,7 +8,7 @@ pub unsafe fn update(h: HWND, action: u32, status: &str) -> bool {
         uID: 1,
         uFlags: NIF_ICON | NIF_TIP | NIF_MESSAGE,
         uCallbackMessage: CALLBACK,
-        hIcon: LoadIconW(nil(), IDI_APPLICATION),
+        hIcon: surface::icon(16),
         ..std::mem::zeroed()
     };
     for (slot, c) in data

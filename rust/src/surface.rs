@@ -180,6 +180,21 @@ pub unsafe fn text(dc: HDC, mut r: RECT, s: &str, n: i32, bold: bool, col: u32, 
     SelectObject(dc, prev);
     DeleteObject(f);
 }
+pub unsafe fn wrap(dc: HDC, mut r: RECT, s: &str, n: i32, col: u32) {
+    let f = font(px(n), false);
+    let old = SelectObject(dc, f);
+    SetBkMode(dc, TRANSPARENT as i32);
+    SetTextColor(dc, col);
+    DrawTextW(
+        dc,
+        w(s).as_ptr(),
+        -1,
+        &mut r,
+        DT_WORDBREAK | DT_NOPREFIX | DT_END_ELLIPSIS,
+    );
+    SelectObject(dc, old);
+    DeleteObject(f);
+}
 pub unsafe fn glyph(dc: HDC, mut r: RECT, code: u16, n: i32, col: u32) {
     let f = CreateFontW(
         -px(n),
@@ -264,7 +279,7 @@ pub unsafe fn hover(h: HWND, msg: &MSG) {
     } else {
         0
     };
-    let id = if matches!(id,14|17|18|22|25..=28|30..=37|41|63|64|67|68|71|72|74..=84|86|87|89|91..=96|101..=174|186..=191)
+    let id = if matches!(id,14|17|18|22|25..=28|30..=37|41|63|64|67|68|71|72|74..=84|86|87|89|91..=96|101..=174|186..=191|193..=195)
     {
         id
     } else {
@@ -338,6 +353,38 @@ pub unsafe fn button(h: HWND, a: usize, d: &DRAWITEMSTRUCT, label: &str) {
     };
     let mut r = d.rcItem;
     fill(dc, r, base);
+    if matches!(a, 193..=195) {
+        let active = hover > 0 || down || focused;
+        let danger = a == 195 && active;
+        let fg = if danger {
+            0xffffff
+        } else if active {
+            ink()
+        } else {
+            muted()
+        };
+        if active {
+            let face = if danger {
+                0x4433c5
+            } else {
+                mix(base, ink(), if down { 22 } else { 11 })
+            };
+            box_at(dc, r, face, if focused { fg } else { face }, 16);
+        }
+        glyph(
+            dc,
+            r,
+            match a {
+                193 => 0xe921,
+                194 if IsZoomed(h) != 0 => 0xe923,
+                194 => 0xe922,
+                _ => 0xe8bb,
+            },
+            12,
+            fg,
+        );
+        return;
+    }
     let state = GetWindowLongPtrW(h, GWLP_USERDATA);
     let danger = matches!(a, 27 | 28 | 32 | 36 | 37 | 68 | 78 | 81..=84 | 87)
         || (a == 89 && matches!(state, 15 | 16 | 19))
@@ -392,7 +439,17 @@ pub unsafe fn button(h: HWND, a: usize, d: &DRAWITEMSTRUCT, label: &str) {
     if nav {
         r.bottom -= px(1);
     }
-    box_at(dc, r, surface, stroke, 6);
+    box_at(
+        dc,
+        r,
+        surface,
+        if (188..=190).contains(&a) && !focused && !hc {
+            surface
+        } else {
+            stroke
+        },
+        if (188..=190).contains(&a) { 18 } else { 11 },
+    );
     if focused {
         let mut f = r;
         InflateRect(&mut f, -2, -2);
@@ -400,6 +457,49 @@ pub unsafe fn button(h: HWND, a: usize, d: &DRAWITEMSTRUCT, label: &str) {
     }
     if (188..=190).contains(&a) {
         let (_, caption, id) = workspace::task(a);
+        if units(r.bottom) >= 150 {
+            let color = if hc || down {
+                fg
+            } else {
+                match a {
+                    189 => navigation::alt(),
+                    190 => tone(0xe9babe, 0x934374),
+                    _ => accent(),
+                }
+            };
+            let pad = px(20);
+            let y = px((units(r.bottom) / 9).min(24));
+            let face = if hc { surface } else { mix(surface, color, 13) };
+            let diameter = px(44);
+            let badge = rect(pad, y, pad + diameter, y + diameter);
+            box_at(dc, badge, face, face, 22);
+            glyph(dc, badge, symbol(id), 21, color);
+            glyph(
+                dc,
+                rect(r.right - pad - px(21), y, r.right - pad, y + px(24)),
+                0xe8a7,
+                16,
+                color,
+            );
+            let top = (r.bottom / 2 - px(6)).max(y + diameter + px(6));
+            text(
+                dc,
+                rect(pad, top, r.right - pad, top + px(24)),
+                label,
+                17,
+                true,
+                fg,
+                DT_LEFT,
+            );
+            wrap(
+                dc,
+                rect(pad, top + px(29), r.right - pad, r.bottom - px(6)),
+                &i18n::tr(caption),
+                14,
+                if hc || down { fg } else { muted() },
+            );
+            return;
+        }
         let middle = r.bottom / 2;
         let icon = if units(r.bottom) < 61 { 17 } else { 21 };
         let half = px(icon);
@@ -515,14 +615,17 @@ pub unsafe fn background(h: HWND, dc: HDC) {
     let rail = px(crate::workspace::rail(units(r.right)));
     fill(dc, rect(0, 0, rail, r.bottom), side());
     fill(dc, rect(rail, 0, rail + 1, r.bottom), edge());
-    box_at(
+    DrawIconEx(
         dc,
-        rect(px(15), px(13), px(39), px(37)),
-        accent(),
-        accent(),
-        8,
+        px(11),
+        px(9),
+        icon(32),
+        px(32),
+        px(32),
+        0,
+        nil(),
+        DI_NORMAL,
     );
-    box_at(dc, rect(px(20), px(18), px(34), px(32)), side(), side(), 4);
     for id in [11, 12, 24, 29, 39, 62, 66, 70, 90, 85] {
         let child = GetDlgItem(h, id);
         if child.is_null() || GetWindowLongPtrW(child, GWL_STYLE) as u32 & WS_VISIBLE == 0 {
@@ -542,7 +645,7 @@ pub unsafe fn background(h: HWND, dc: HDC) {
             } else {
                 edge()
             },
-            if pad == 8 { 10 } else { 7 },
+            if pad == 8 { 13 } else { 12 },
         );
     }
 }
@@ -551,19 +654,13 @@ extern "system" {
     fn GetFocus() -> HWND;
 }
 pub unsafe fn icon(size: i32) -> HICON {
-    let ico = include_bytes!("../../Optimize.ico");
-    let offset = u32::from_le_bytes(ico[18..22].try_into().unwrap()) as usize;
-    let Some(bytes) = ico.get(offset..) else {
-        return nil();
-    };
-    CreateIconFromResourceEx(
-        bytes.as_ptr().cast_mut(),
-        bytes.len() as u32,
-        1,
-        0x30000,
+    LoadImageW(
+        GetModuleHandleW(nil()),
+        1usize as *const u16,
+        IMAGE_ICON,
         size,
         size,
-        0,
+        LR_SHARED,
     )
 }
 

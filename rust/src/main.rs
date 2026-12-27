@@ -12,6 +12,7 @@ mod diskbench;
 mod duplicates;
 mod export;
 mod facts;
+mod frame;
 mod gpu;
 mod hardware;
 mod hint;
@@ -853,6 +854,13 @@ unsafe fn control(h: HWND, id: i32, class: &str, label: &str, style: u32, r: [i3
 }
 unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
     match m {
+        WM_NCCALCSIZE if frame::enabled() => {
+            frame::client(h, b);
+            return 0;
+        }
+        WM_NCHITTEST if frame::enabled() => return frame::hit(h, b),
+        WM_NCACTIVATE if frame::enabled() => return DefWindowProcW(h, m, a, -1),
+        WM_COMMAND if (193..=195).contains(&a) => frame::command(h, a),
         WM_ERASEBKGND => {
             surface::background(h, a as HDC);
             return 1;
@@ -1316,7 +1324,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
             );
             control(h, 185, "STATIC", "", 0x200, [0, 0, 1, 1], small);
             control(h, 192, "STATIC", "", 0x200, [0, 0, 1, 1], small);
-            for id in [186, 187, 188, 189, 190, 191] {
+            for id in [186, 187, 188, 189, 190, 191, 193, 194, 195] {
                 control(
                     h,
                     id,
@@ -1362,6 +1370,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
         }
         WM_SIZE if a != SIZE_MINIMIZED as usize => {
             layout(h);
+            frame::corners(h);
             RedrawWindow(
                 h,
                 nil(),
@@ -1729,6 +1738,12 @@ fn main() {
             nil(),
         );
         assert!(!h.is_null());
+        SendMessageW(
+            h,
+            WM_SETICON,
+            ICON_SMALL as usize,
+            surface::icon(16) as isize,
+        );
         let mut msg = std::mem::zeroed();
         while GetMessageW(&mut msg, nil(), 0, 0) > 0 {
             surface::hover(h, &msg);

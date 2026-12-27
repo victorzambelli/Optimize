@@ -98,6 +98,62 @@ unsafe fn graph(dc: HDC, d: &Dashboard, i: usize, r: RECT, color: u32) {
     SelectObject(dc, old);
     DeleteObject(pen);
 }
+/// Small antialiased circular meter. No timer or background sampling.
+/// Only used for a single observed value; missing readings never draw a zero.
+unsafe fn meter(dc: HDC, r: RECT, value: f64, base: u32, color: u32) {
+    use std::f64::consts::TAU;
+    let n = (r.right - r.left).min(512);
+    if n < 12 {
+        return;
+    }
+    let mid = n as f64 / 2.;
+    let radius = mid * 0.90;
+    let weight = mid * 0.085;
+    let angle = TAU * value.clamp(0., 100.) / 100.;
+    let end = (angle.sin() * radius, -angle.cos() * radius);
+    let track = surface::mix(base, color, 17);
+    let mut pixels = Vec::with_capacity((n * n) as usize);
+    for j in 0..n {
+        let y = j as f64 + 0.5 - mid;
+        for i in 0..n {
+            let x = i as f64 + 0.5 - mid;
+            let d = ((x * x + y * y).sqrt() - radius).abs();
+            let mut c = base;
+            if d < weight + 0.5 {
+                let mut dist = d;
+                if angle == 0. {
+                    dist = weight + 1.;
+                } else if x.atan2(-y).rem_euclid(TAU) > angle {
+                    dist = x.hypot(y + radius).min((x - end.0).hypot(y - end.1));
+                }
+                let opacity = |delta: f64| ((weight + 0.5 - delta).clamp(0., 1.) * 100.) as u32;
+                c = surface::mix(surface::mix(base, track, opacity(d)), color, opacity(dist));
+            }
+            pixels.push(c.swap_bytes() >> 8);
+        }
+    }
+    let mut bmp: BITMAPINFO = std::mem::zeroed();
+    bmp.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
+    bmp.bmiHeader.biWidth = n;
+    bmp.bmiHeader.biHeight = -n;
+    bmp.bmiHeader.biPlanes = 1;
+    bmp.bmiHeader.biBitCount = 32;
+    StretchDIBits(
+        dc,
+        r.left,
+        r.top,
+        r.right - r.left,
+        r.bottom - r.top,
+        0,
+        0,
+        n,
+        n,
+        pixels.as_ptr().cast(),
+        &bmp,
+        DIB_RGB_COLORS,
+        SRCCOPY,
+    );
+}
 pub unsafe fn paint(d: &DRAWITEMSTRUCT) {
     let dc = d.hDC;
     let data = DATA.lock().unwrap();
@@ -115,7 +171,75 @@ pub unsafe fn paint(d: &DRAWITEMSTRUCT) {
         let left = i as i32 * (col + 12);
         let area = |l, t, r, b| rect(px(left + l), px(t), px(left + r), px(b));
         let c = if i == 0 { accent() } else { alt() };
-        box_at(dc, area(0, 0, col, bottom), card(), edge(), 11);
+        let hc = navigation::contrast();
+        let base = if hc {
+            card()
+        } else {
+            surface::mix(card(), c, if navigation::light() { 5 } else { 6 })
+        };
+        box_at(
+            dc,
+            area(0, 0, col, bottom),
+            base,
+            if hc { edge() } else { base },
+            20,
+        );
+        if !hc && data.history.len() == 1 && bottom >= 157 {
+            if let Some(v) = data.history[0][i].filter(|v| v.is_finite()) {
+                let diameter = (bottom - 58).min(col * 40 / 100).clamp(96, 159);
+                let x = col - 17 - diameter;
+                let y = (bottom - diameter) / 2;
+                let ring = area(x, y, x + diameter, y + diameter);
+                meter(dc, ring, v, base, c);
+                text(
+                    dc,
+                    ring,
+                    &format!("{v:.1}%"),
+                    diameter / 5,
+                    true,
+                    ink(),
+                    DT_CENTER,
+                );
+                let sub = if i == 0 {
+                    data.cpu.clone()
+                } else {
+                    data.ram.map(|(a, b)| format!("{a:.1} GiB / {b:.1} GiB"))
+                };
+                let top = (bottom / 2 - 64).max(11);
+                let face = surface::mix(base, c, 13);
+                let badge = area(18, top, 58, top + 40);
+                box_at(dc, badge, face, face, 20);
+                glyph(dc, badge, if i == 0 { 0xe950 } else { 0xeda2 }, 20, c);
+                let title = if col < 365 {
+                    if i == 0 {
+                        "CPU"
+                    } else {
+                        "RAM"
+                    }
+                } else if i == 0 {
+                    "Processador (CPU)"
+                } else {
+                    "Memória (RAM)"
+                };
+                text(
+                    dc,
+                    area(18, top + 50, x - 4, top + 80),
+                    &i18n::tr(title),
+                    if col >= 365 { 19 } else { 18 },
+                    true,
+                    ink(),
+                    DT_LEFT,
+                );
+                surface::wrap(
+                    dc,
+                    area(18, top + 84, x - 5, bottom - 8),
+                    sub.as_deref().unwrap_or("-"),
+                    14,
+                    muted(),
+                );
+                continue;
+            }
+        }
         glyph(
             dc,
             area(13, 9, 34, 33),
@@ -197,7 +321,17 @@ pub unsafe fn paint(d: &DRAWITEMSTRUCT) {
     };
     let region = |l, t, r, b| rect(px(left + l), px(top + t), px(left + r), px(top + b));
     let span = width - left;
-    box_at(dc, region(0, 0, span, height - top), card(), edge(), 11);
+    box_at(
+        dc,
+        region(0, 0, span, height - top),
+        card(),
+        if navigation::contrast() {
+            edge()
+        } else {
+            card()
+        },
+        17,
+    );
     let cap = if wide {
         ((height - 44) / 43).clamp(1, 5)
     } else {

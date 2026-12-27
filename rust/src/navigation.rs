@@ -20,6 +20,9 @@ pub fn contrast() -> bool {
 pub unsafe fn caption(h: HWND) {
     let dark = (!light()) as i32;
     DwmSetWindowAttribute(h, 20, (&dark as *const i32).cast(), 4);
+    if frame::enabled() {
+        return;
+    }
     // Windows 10 only redraws the bar when the window changes between active and inactive.
     let active = (GetForegroundWindow() == h) as usize;
     SendMessageW(h, WM_NCACTIVATE, 1 - active, 0);
@@ -96,6 +99,7 @@ pub unsafe fn restore(h: HWND) {
     );
     CONTRAST.store(ok != 0 && info.dwFlags & HCF_HIGHCONTRASTON != 0, Relaxed);
     surface::settings();
+    frame::refresh(h);
     repaint(h);
 }
 unsafe fn repaint(h: HWND) {
@@ -254,7 +258,7 @@ pub unsafe fn arrange(h: HWND) {
     } else {
         ShowWindow(GetDlgItem(h, 73), SW_HIDE);
     }
-    place(h, 9, 45, 9, 95, 33);
+    place(h, 9, 51, 9, 91, 33);
     place(h, 13, 145, 16, width - 146, 22);
     place(h, 70, 18, 57, width - 36, 19);
     set(h, 191, menu_label());
