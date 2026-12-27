@@ -93,6 +93,9 @@ pub unsafe fn layout(
     use surface::{place, px};
     let panel = panel(state.unsigned_abs());
     let list = GetDlgItem(h, LIST);
+    if !panel || state != 44 {
+        ShowWindow(GetDlgItem(h, 192), SW_HIDE);
+    }
     let filled = state == 44 && SendMessageW(list, LVM_GETITEMCOUNT, 0, 0) > 0;
     for id in [86, 87, REOPEN] {
         if !panel || state <= 0 {
@@ -110,6 +113,12 @@ pub unsafe fn layout(
     if state <= 0 {
         return Some(top);
     }
+    let top = if state == 44 {
+        place(h, 192, left, top, width, 25);
+        top + 32
+    } else {
+        top
+    };
     place(h, 86, left, top, 108, 33);
     place(h, REOPEN, left + 121, top + 3, width - 312, 28);
     place(h, 87, left + width - 182, top, 182, 33);
@@ -210,10 +219,26 @@ pub unsafe fn notify(h: HWND, data: isize) {
 /// UI hint only. The worker independently revalidates the exact plan and row mask.
 pub unsafe fn refresh_action(h: HWND) {
     let button = GetDlgItem(h, 87);
-    let ready = GetWindowLongPtrW(h, GWLP_USERDATA) == 44
-        && clean::valid_preview()
-        && SendMessageW(GetDlgItem(h, 21), BM_GETCHECK, 0, 0) == 0
-        && mask(h) != 0;
+    let preview = GetWindowLongPtrW(h, GWLP_USERDATA) == 44;
+    let valid = preview && clean::valid_preview();
+    let selected = valid && mask(h) != 0;
+    let unlocked = SendMessageW(GetDlgItem(h, 21), BM_GETCHECK, 0, 0) == 0;
+    let ready = selected && unlocked;
+    if preview {
+        set(
+            h,
+            192,
+            if !valid {
+                "Confira o relatório abaixo antes de analisar novamente."
+            } else if !selected {
+                "1 de 3   •   Marque apenas os grupos que deseja limpar."
+            } else if !unlocked {
+                "2 de 3   •   Confira a seleção e desmarque Bloquear alterações."
+            } else {
+                "3 de 3   •   Clique em Limpar selecionados para revisar e confirmar."
+            },
+        );
+    }
     #[link(name = "user32")]
     extern "system" {
         fn EnableWindow(h: HWND, on: i32) -> i32;

@@ -8,9 +8,9 @@ Abra [Releases](https://github.com/victorzambelli/Optimize/releases) e procure *
 
 ## Primeiros passos
 
-- **Visão geral** mostra CPU, memória e armazenamento. Ative Ao vivo para acompanhar até 60 amostras.
-- **Ctrl+K** pesquisa módulos, inclusive os ocultos. **Ctrl+T** alterna entre claro e escuro.
-- **Ampliar relatório** dá mais espaço ao texto. CSV e JSON exportam as linhas visíveis do relatório.
+- **Visão geral** mostra CPU, memória e armazenamento. Escolha **Liberar espaço**, **Explorar uma pasta** ou **Ver minha conexão**. Ative **Ao vivo** para acompanhar até 60 amostras.
+- **Todas as ferramentas** expande o menu de oito atalhos para até 24 módulos. **Ctrl+K** também encontra ferramentas ocultas. Experimente “disco cheio”, “internet lenta” ou “arquivos repetidos”. **Ctrl+T** alterna entre claro e escuro.
+- **Ver detalhes** abre o relatório da Visão geral com filtros e exportação. **Ampliar relatório** dá mais espaço ao texto das outras telas. CSV e JSON exportam as linhas visíveis do relatório.
 - **Limpeza** começa pela análise. Marque os grupos que deseja limpar e confira a seleção antes de desbloquear. A prévia expira em dez minutos.
 - **Preferências** permite trocar entre português e inglês, aumentar o texto e escolher os módulos visíveis.
 

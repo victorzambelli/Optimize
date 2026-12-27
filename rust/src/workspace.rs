@@ -85,8 +85,10 @@ pub unsafe fn layout(h: HWND) {
         0
     };
     p.at(16, 0, 15, w - 164 - right, 41);
-    p.at(17, w - 151, 16, 70, 33);
-    p.at(18, w - 74, 16, 74, 33);
+    if !dashboard {
+        p.at(17, w - 151, 16, 70, 33);
+        p.at(18, w - 74, 16, 74, 33);
+    }
     if busy {
         p.at(22, w - 263, 16, 104, 33);
     } else if live {
@@ -97,7 +99,7 @@ pub unsafe fn layout(h: HWND) {
     if lock {
         p.at(21, w - 171, bottom - 42, 171, 27);
     }
-    if live {
+    if live && !dashboard {
         let input = w - 274;
         p.at(38, 0, p.y, input, 21);
         p.at(42, input + 10, p.y, 122, 21);
@@ -108,7 +110,7 @@ pub unsafe fn layout(h: HWND) {
         p.y += 47;
     }
     if dashboard {
-        let size = (bottom * 32 / 100).clamp(204, 300);
+        let size = (bottom * 40 / 100).clamp(212, 345);
         p.at(20, 0, p.y, w, size);
         InvalidateRect(GetDlgItem(h, 20), nil(), 1);
         p.y += size + 12;
@@ -226,13 +228,57 @@ pub unsafe fn layout(h: HWND) {
     if let Some(top) = cleanui::layout(h, state, x, w, p.y, report_bottom) {
         p.y = top;
     }
-    p.y = strip::layout(h, current, x, w, p.y);
+    p.y = strip::layout(h, if dashboard { 0 } else { current }, x, w, p.y);
+    for id in 188..=190 {
+        if !dashboard || prefs::get().hidden.contains(&task(id).2) {
+            ShowWindow(GetDlgItem(h, id as i32), SW_HIDE);
+        }
+    }
+    if dashboard {
+        ShowWindow(GetDlgItem(h, facts::ID), SW_HIDE);
+        set(h, 186, toggle_label(h));
+        place(h, 186, x + w - 151, 16, 151, 33);
+        let hidden = prefs::get().hidden;
+        let choices: Vec<_> = (188..=190)
+            .filter(|&id| !hidden.contains(&task(id).2))
+            .collect();
+        let count = choices.len() as i32;
+        p.y += 6;
+        set(
+            h,
+            185,
+            if count > 0 {
+                "O que você quer fazer?"
+            } else {
+                "Você pode mostrar mais opções em Preferências."
+            },
+        );
+        place(h, 185, x, p.y, w, 30);
+        p.y += 37;
+        if count > 0 {
+            let gap = 9;
+            let step = ((report_bottom - p.y + gap) / count).min(100);
+            for (i, id) in choices.into_iter().enumerate() {
+                let (title, desc, _) = task(id);
+                set(
+                    h,
+                    id as i32,
+                    &format!("{} • {}", i18n::tr(title), i18n::tr(desc)),
+                );
+                place(h, id as i32, x, p.y + i as i32 * step, w, step - gap);
+            }
+        }
+        p.at(19, 0, bottom - 43, w, 42);
+        p.end();
+        InvalidateRect(h, nil(), 1);
+        return;
+    }
     if compact {
         ShowWindow(GetDlgItem(h, facts::ID), SW_HIDE);
     } else {
         p.y = facts::layout(h, state, x, p.y, w);
     }
-    let toggle = compact || dashboard || IsWindowVisible(GetDlgItem(h, facts::ID)) != 0;
+    let toggle = compact || IsWindowVisible(GetDlgItem(h, facts::ID)) != 0;
     if report_bottom - p.y > 114 {
         let title = match home {
             0 => "Detalhes do computador",
@@ -253,7 +299,7 @@ pub unsafe fn layout(h: HWND) {
         );
         place(h, 185, x + 2, p.y, w - 156, 30);
         if toggle {
-            set(h, 186, toggle_label());
+            set(h, 186, toggle_label(h));
             place(h, 186, x + w - 146, p.y, 146, 29);
         } else {
             ShowWindow(GetDlgItem(h, 186), SW_HIDE);
@@ -337,7 +383,14 @@ pub unsafe fn form(h: HWND, id: usize) {
 }
 
 thread_local! { static READING:std::cell::Cell<bool>=const{std::cell::Cell::new(false)}; }
-pub fn toggle_label() -> &'static str {
+pub fn toggle_label(h: HWND) -> &'static str {
+    if unsafe { GetWindowLongPtrW(h, GWLP_USERDATA) }.unsigned_abs() == 1 {
+        return if READING.get() {
+            "Voltar ao início"
+        } else {
+            "Ver detalhes"
+        };
+    }
     if READING.get() {
         "Mostrar resumo"
     } else {
@@ -345,6 +398,9 @@ pub fn toggle_label() -> &'static str {
     }
 }
 pub unsafe fn toggle(h: HWND) {
+    if READING.get() && GetWindowLongPtrW(h, GWLP_USERDATA).unsigned_abs() == 1 {
+        set(h, 39, "");
+    }
     READING.set(!READING.get());
     layout(h);
 }
@@ -375,4 +431,53 @@ pub unsafe fn choose_file(h: HWND) {
     if GetOpenFileNameW(&mut dialog) != 0 {
         SetWindowTextW(GetDlgItem(h, 11), name.as_ptr());
     }
+}
+
+pub fn task(id: usize) -> (&'static str, &'static str, usize) {
+    match id {
+        188 => (
+            "Liberar espaço",
+            "Veja o que pode ser removido e escolha o que limpar.",
+            43,
+        ),
+        189 => (
+            "Explorar uma pasta",
+            "Escolha uma pasta para descobrir o que ocupa mais espaço.",
+            1,
+        ),
+        190 => (
+            "Ver minha conexão",
+            "Confira o uso da rede e os dados da conexão.",
+            11,
+        ),
+        _ => unreachable!(),
+    }
+}
+#[test]
+fn shortcuts_are_read_only() {
+    for button in 188..=190 {
+        let (_, _, id) = task(button);
+        assert!(ORDER.contains(&id) && !protected(id) && !maintenance::handles(id));
+    }
+}
+pub unsafe fn choose_folder(h: HWND) -> bool {
+    use windows_sys::Win32::{System::Com::*, UI::Shell::*};
+    let mut buf = [0u16; 260];
+    let caption = w(&i18n::tr("Escolha uma pasta local"));
+    let info = BROWSEINFOW {
+        hwndOwner: h,
+        pszDisplayName: buf.as_mut_ptr(),
+        lpszTitle: caption.as_ptr(),
+        ulFlags: 0x41,
+        ..std::mem::zeroed()
+    };
+    let item = SHBrowseForFolderW(&info);
+    let mut chosen = false;
+    if !item.is_null() {
+        if SHGetPathFromIDListW(item, buf.as_mut_ptr()) != 0 {
+            chosen = SetWindowTextW(GetDlgItem(h, 11), buf.as_ptr()) != 0;
+        }
+        CoTaskMemFree(item.cast());
+    }
+    chosen
 }

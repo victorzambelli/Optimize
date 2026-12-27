@@ -745,7 +745,8 @@ unsafe fn start(h: HWND, id: usize) {
             12|38 => "Para comparar, informe duas pastas locais. Teste temporário de 8 MiB por pasta.",
 
             4=>"RAM>=512 GPU>=5 escrita>=1 ordem:ram  •  MiB, %, MiB/s  •  ? mostra ajuda",
-0 | 11 | 16 => "Ao vivo atualiza apenas esta tela. CSV e JSON exportam as linhas filtradas.",
+0 => "Escolha uma tarefa. Nada será apagado sem a sua confirmação.",
+11 | 16 => "Ao vivo atualiza apenas esta tela. CSV e JSON exportam as linhas filtradas.",
             2 => "Repita na mesma pasta para comparar. Histórico salvo em LocalAppData.",
             49 => "Conta o espaço alocado e cada arquivo com vários nomes uma única vez.",
             51 | 63 | 68 => "Confirme a permissão de administrador. O auxiliar só lê e encerra ao terminar.",
@@ -1316,7 +1317,8 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
                 small,
             );
             control(h, 185, "STATIC", "", 0x200, [0, 0, 1, 1], small);
-            for id in [186, 187] {
+            control(h, 192, "STATIC", "", 0x200, [0, 0, 1, 1], small);
+            for id in [186, 187, 188, 189, 190, 191] {
                 control(
                     h,
                     id,
@@ -1421,7 +1423,9 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
             let panel = strip::view(GetWindowLongPtrW(h, GWLP_USERDATA));
             let label = i18n::tr(match a {
                 14 => "Pasta…",
-                186 => workspace::toggle_label(),
+                186 => workspace::toggle_label(h),
+                188..=190 => workspace::task(a).0,
+                191 => navigation::menu_label(),
                 187 => "Arquivo…",
                 26..=28 => MENU[a - 4],
                 67 | 68 => MENU[a - 33],
@@ -1561,26 +1565,27 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
             diskbench::cancel();
             storage::CANCEL.store(true, std::sync::atomic::Ordering::Relaxed);
         }
+        WM_COMMAND if a == 191 => navigation::toggle_menu(h),
+        WM_COMMAND
+            if (188..=190).contains(&a)
+                && GetWindowLongPtrW(h, GWLP_USERDATA).unsigned_abs() == 1 =>
+        {
+            if IsWindowVisible(GetDlgItem(h, a as i32)) != 0 {
+                let id = workspace::task(a).2;
+                set(h, 70, "");
+                if id == 1 {
+                    if GetWindowLongPtrW(h, GWLP_USERDATA) == 1 && workspace::choose_folder(h) {
+                        workspace::select(h, id);
+                    }
+                } else {
+                    workspace::select(h, id);
+                }
+            }
+        }
         WM_COMMAND if a == 186 => workspace::toggle(h),
         WM_COMMAND if a == 187 => workspace::choose_file(h),
         WM_COMMAND if a == 14 => {
-            use windows_sys::Win32::{System::Com::*, UI::Shell::*};
-            let mut buf = [0u16; 260];
-            let caption = w(&i18n::tr("Escolha uma pasta local"));
-            let info = BROWSEINFOW {
-                hwndOwner: h,
-                pszDisplayName: buf.as_mut_ptr(),
-                lpszTitle: caption.as_ptr(),
-                ulFlags: 0x41,
-                ..std::mem::zeroed()
-            };
-            let item = SHBrowseForFolderW(&info);
-            if !item.is_null() {
-                if SHGetPathFromIDListW(item, buf.as_mut_ptr()) != 0 {
-                    SetWindowTextW(GetDlgItem(h, 11), buf.as_ptr());
-                }
-                CoTaskMemFree(item.cast());
-            }
+            workspace::choose_folder(h);
         }
         WM_COMMAND if a == 89 => {
             let state = GetWindowLongPtrW(h, GWLP_USERDATA);

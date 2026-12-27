@@ -58,23 +58,22 @@ pub fn reset() {
 }
 unsafe fn graph(dc: HDC, d: &Dashboard, i: usize, r: RECT, color: u32) {
     let (x, y, w, h) = (r.left, r.top, r.right - r.left, r.bottom - r.top);
-    for step in 0..=2 {
-        if step == 1 && d.history.len() == 1 {
-            continue;
+    if d.history.len() < 2 {
+        if let Some(value) = d.history.back().and_then(|v| v[i]) {
+            let thickness = px(9).min(h);
+            let top = y + (h - thickness) / 2;
+            let track = |len| rect(x, top, x + len, top + thickness);
+            box_at(dc, track(w), edge(), edge(), 4);
+            let used = (w as f64 * value.clamp(0., 100.) / 100.).round() as i32;
+            if used > 0 {
+                box_at(dc, track(used), color, color, 4);
+            }
         }
+        return;
+    }
+    for step in 0..=2 {
         let pos = y + step * h / 2;
         fill(dc, rect(x, pos, x + w, pos + 1), edge());
-    }
-    if d.history.len() == 1 && h >= px(25) {
-        text(
-            dc,
-            rect(x, y, x + w - px(8), y + h),
-            &i18n::tr("Ative Ao vivo para acompanhar"),
-            13,
-            false,
-            muted(),
-            DT_CENTER,
-        );
     }
     let pen = CreatePen(PS_SOLID, px(2), color);
     let old = SelectObject(dc, pen);
@@ -127,7 +126,11 @@ pub unsafe fn paint(d: &DRAWITEMSTRUCT) {
         text(
             dc,
             area(40, 9, col - 12, 33),
-            &i18n::tr(if i == 0 { "CPU" } else { "Memória" }),
+            &i18n::tr(if i == 0 {
+                "Processador (CPU)"
+            } else {
+                "Memória (RAM)"
+            }),
             15,
             true,
             ink(),
@@ -165,11 +168,22 @@ pub unsafe fn paint(d: &DRAWITEMSTRUCT) {
             );
         }
         let top = if tall { 96 } else { 72 };
+        let single = data.history.len() == 1 && data.history[0][i].is_some();
+        let caption = if single {
+            if i == 0 {
+                "Uso do processador"
+            } else {
+                "Memória em uso"
+            }
+            .to_owned()
+        } else {
+            data.summary(i)
+        };
         graph(dc, &data, i, area(16, top, col - 17, bottom - 34), c);
         text(
             dc,
             area(15, bottom - 28, col - 10, bottom - 6),
-            &i18n::tr(&data.summary(i)),
+            &i18n::tr(&caption),
             13,
             false,
             muted(),
@@ -244,7 +258,13 @@ pub unsafe fn paint(d: &DRAWITEMSTRUCT) {
         } else {
             accent()
         };
-        let drive = format!("{}:", v.letter);
+        let drive = if low && (wide && count > 1 || !wide && count == 1) {
+            format!("{}:  {}", v.letter, i18n::tr("Pouco espaço"))
+        } else if low && !wide {
+            format!("{}: !", v.letter)
+        } else {
+            format!("{}:", v.letter)
+        };
         let stats = if count == 1 || wide {
             format!("{:.1} GiB livres de {:.1} GiB", v.free, v.total)
         } else {
@@ -261,7 +281,18 @@ pub unsafe fn paint(d: &DRAWITEMSTRUCT) {
         );
         text(
             dc,
-            region(l + if count == 1 && !wide { 195 } else { 24 }, y, r, y + 24),
+            region(
+                l + if count == 1 && !wide {
+                    195
+                } else if low {
+                    32
+                } else {
+                    24
+                },
+                y,
+                r,
+                y + 24,
+            ),
             &i18n::tr(&stats),
             13,
             false,

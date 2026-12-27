@@ -139,21 +139,41 @@ pub fn fold(s: &str) -> String {
         })
         .collect()
 }
+static EXPANDED: AtomicBool = AtomicBool::new(false);
+
+pub fn menu_label() -> &'static str {
+    if EXPANDED.load(Relaxed) {
+        "Menu simples"
+    } else {
+        "Todas as ferramentas"
+    }
+}
+pub unsafe fn toggle_menu(h: HWND) {
+    EXPANDED.fetch_xor(true, Relaxed);
+    set(h, 70, "");
+    arrange(h);
+    InvalidateRect(GetDlgItem(h, 191), nil(), 0);
+}
+fn basic(i: usize) -> bool {
+    matches!(i, 0 | 8 | 11 | 43 | 1 | 19 | 7 | PREFS)
+}
+
 fn matches_query(i: usize, q: &str) -> bool {
     let keywords = match i {
-        0 => "cpu ram painel dashboard widget overlay",
-        1 => "espaco armazenamento storage extensao tipos alocado ntfs mft usn explorer",
+        0 => "cpu ram painel dashboard widget overlay computador lento travando desempenho uso memória",
+        1 => "espaco armazenamento o que ocupa espaco pastas grandes arquivos pesados storage extensao tipos alocado ntfs mft usn explorer",
         2 => "espaco monitor alerta historico",
-        43 => "limpar cache temporarios lixeira liberar espaco faxina",
+        43 => "limpar cache temporarios lixeira liberar espaco faxina disco cheio limpar computador pc lixo arquivos inuteis falta de espaco free space clean up",
         3 => "limpeza cache temporarios desenvolvimento",
         4 => "pid exe assinatura arquivo em uso prioridade reiniciar aplicativo",
         5 => "startup atalhos login registro run",
         6 => "treemap",
-        7 => "duplicatas",
+        7 => "arquivos duplicatas repetidos iguais repetidas copias",
+        19=>"encontrar arquivo procurar localizar nome",
         8 => "ssd hd nvme smart sata",
         9 => "hardware bios programas drivers energia plano",
         10 => "windows sfc dism historico dns trim desfragmentar componentes limpeza disco ponto restauracao",
-        11 => "internet wifi tcp udp ping conexao teste trafego historico",
+        11 => "internet lenta sem conexao wifi tcp udp ping conexao teste trafego historico",
         12 => "velocidade desempenho gpu termico throttling",
         16 => "temperatura gpu widget overlay",
         17 => "agendador servicos",
@@ -174,7 +194,19 @@ pub unsafe fn arrange(h: HWND) {
     let q = String::from_utf16_lossy(&b[..n as usize]);
     let hidden = prefs::get().hidden;
     // A search always reaches every module, hidden or not.
-    let shown = |i: usize| matches_query(i, &q) && (!q.trim().is_empty() || !hidden.contains(&i));
+    let expanded = EXPANDED.load(Relaxed);
+    let current = surface::parent(
+        GetWindowLongPtrW(h, GWLP_USERDATA)
+            .unsigned_abs()
+            .saturating_sub(1),
+    );
+    let shown = |i: usize| {
+        if !q.trim().is_empty() {
+            matches_query(i, &q)
+        } else {
+            !hidden.contains(&i) && (expanded || basic(i) || i == current)
+        }
+    };
     use surface::{place, units};
     let width = workspace::rail(units(area.right));
     let bottom = units(area.bottom);
@@ -187,13 +219,19 @@ pub unsafe fn arrange(h: HWND) {
         }
     }
     let count = groups.iter().filter(|g| **g).count() as i32;
-    let room = bottom - 91 - 44;
+    let room = bottom - 91 - 84;
     let heading = if room > rows * 23 + count * 24 {
         24
     } else {
         18
     };
-    let space = (room - count * heading).min(rows * 36);
+    // Short windows keep the complete menu legible by using compact headings.
+    let heading = if expanded && room < rows * 18 + count * heading {
+        14
+    } else {
+        heading
+    };
+    let space = (room - count * heading).min(rows * if expanded { 36 } else { 44 });
     let mut row = 0;
     let mut y = 91;
     for (i, on) in groups.iter().enumerate() {
@@ -220,12 +258,15 @@ pub unsafe fn arrange(h: HWND) {
     }
     if row == 0 {
         place(h, 73, 18, 108, width - 24, 26);
+        y = 140;
     } else {
         ShowWindow(GetDlgItem(h, 73), SW_HIDE);
     }
     place(h, 9, 45, 9, 95, 33);
     place(h, 13, 145, 16, width - 146, 22);
     place(h, 70, 18, 57, width - 36, 19);
+    set(h, 191, menu_label());
+    place(h, 191, 10, (y + 8).min(bottom - 78), width - 20, 33);
     place(h, 71, 10, bottom - 38, width / 2 - 13, 30);
     place(h, 72, width / 2 + 3, bottom - 38, width / 2 - 13, 30);
     InvalidateRect(h, nil(), 1);
@@ -246,6 +287,22 @@ pub unsafe fn shortcut(h: HWND, msg: &MSG) -> bool {
             SetFocus(next);
             return true;
         }
+    }
+    if msg.wParam == 0x0d && msg.hwnd == GetDlgItem(h, 70) {
+        let mut matches = ORDER
+            .into_iter()
+            .filter(|&i| IsWindowVisible(GetDlgItem(h, 101 + i as i32)) != 0);
+        if let Some(i) = matches.next() {
+            if matches.next().is_none()
+                && matches!(i, 0 | 4 | 5 | 8 | 9 | 11 | 13 | 16 | 17 | 20 | 43 | PREFS)
+            {
+                set(h, 70, "");
+                workspace::select(h, i);
+            } else {
+                SetFocus(GetDlgItem(h, 101 + i as i32));
+            }
+        }
+        return true;
     }
     if msg.wParam == 0x1b && msg.hwnd == GetDlgItem(h, 70) {
         set(h, 70, "");
@@ -274,6 +331,9 @@ pub unsafe fn shortcut(h: HWND, msg: &MSG) -> bool {
 }
 #[test]
 fn search() {
+    assert!(matches_query(43, "disco cheio"));
+    assert!(matches_query(11, "internet lenta"));
+    assert!(matches_query(7, "arquivos repetidos"));
     assert!(matches_query(5, "INICIALIZACAO"));
     assert!(matches_query(8, "smart SSD"));
     assert!(!matches_query(3, "BIOS"));

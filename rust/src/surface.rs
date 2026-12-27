@@ -64,7 +64,7 @@ pub unsafe fn scale(h: HWND, width: i32, height: i32) -> bool {
     }
     // Each original font may be shared by several HWNDs. Replace all references first.
     let mut fonts = std::collections::BTreeMap::new();
-    for id in 9..=187 {
+    for id in 9..=192 {
         let child = GetDlgItem(h, id);
         if child.is_null() {
             continue;
@@ -264,7 +264,7 @@ pub unsafe fn hover(h: HWND, msg: &MSG) {
     } else {
         0
     };
-    let id = if matches!(id,14|17|18|22|25..=28|30..=37|41|63|64|67|68|71|72|74..=84|86|87|89|91..=96|101..=174|186|187)
+    let id = if matches!(id,14|17|18|22|25..=28|30..=37|41|63|64|67|68|71|72|74..=84|86|87|89|91..=96|101..=174|186..=191)
     {
         id
     } else {
@@ -331,7 +331,7 @@ pub unsafe fn button(h: HWND, a: usize, d: &DRAWITEMSTRUCT, label: &str) {
             100
         }
     });
-    let base = if nav || matches!(a, 71 | 72) {
+    let base = if nav || matches!(a, 71 | 72 | 191) {
         side()
     } else {
         bg()
@@ -397,6 +397,56 @@ pub unsafe fn button(h: HWND, a: usize, d: &DRAWITEMSTRUCT, label: &str) {
         let mut f = r;
         InflateRect(&mut f, -2, -2);
         DrawFocusRect(dc, &f);
+    }
+    if (188..=190).contains(&a) {
+        let (_, caption, id) = workspace::task(a);
+        let middle = r.bottom / 2;
+        let icon = if units(r.bottom) < 61 { 17 } else { 21 };
+        let half = px(icon);
+        let color = if hc || down { fg } else { accent() };
+        let left = px(15);
+        box_at(
+            dc,
+            rect(left, middle - half, left + 2 * half, middle + half),
+            if hc { surface } else { mix(surface, color, 11) },
+            surface,
+            10,
+        );
+        glyph(
+            dc,
+            rect(left, middle - half, left + 2 * half, middle + half),
+            symbol(id),
+            icon - 1,
+            color,
+        );
+        let tx = left + 2 * half + px(13);
+        text(
+            dc,
+            rect(tx, middle - px(23), r.right - px(40), middle),
+            label,
+            16,
+            true,
+            fg,
+            DT_LEFT,
+        );
+        text(
+            dc,
+            rect(tx, middle, r.right - px(40), middle + px(22)),
+            &i18n::tr(caption),
+            13,
+            false,
+            if hc || down { fg } else { muted() },
+            DT_LEFT,
+        );
+        let dx = px((hover * 3 / 100) as i32);
+        glyph(
+            dc,
+            rect(r.right - px(45) + dx, 0, r.right - px(10) + dx, r.bottom),
+            0xe76c,
+            14,
+            color,
+        );
+        return;
     }
     let mut size = 14;
     let mut align = DT_CENTER;
