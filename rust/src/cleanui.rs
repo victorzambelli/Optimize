@@ -5,7 +5,8 @@ use cleaner::clean;
 
 pub const LIST: i32 = 85;
 pub const REOPEN: i32 = 88;
-const EXTENDED: usize = (LVS_EX_CHECKBOXES | LVS_EX_FULLROWSELECT) as usize;
+const EXTENDED: usize =
+    (LVS_EX_CHECKBOXES | LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_INFOTIP) as usize;
 
 pub fn panel(current: usize) -> bool {
     matches!(current, 44 | 49)
@@ -21,15 +22,16 @@ pub unsafe fn create(h: HWND, normal: HFONT, small: HFONT) {
         LIST,
         "SysListView32",
         "",
-        WS_TABSTOP
-            | WS_BORDER
-            | LVS_REPORT
-            | LVS_NOCOLUMNHEADER
-            | LVS_SINGLESEL
-            | LVS_SHOWSELALWAYS,
+        WS_TABSTOP | LVS_REPORT | LVS_NOCOLUMNHEADER | LVS_SINGLESEL | LVS_SHOWSELALWAYS,
         [0, 0, 100, 100],
         normal,
     );
+    for (i, label) in ["Grupo", "Tamanho", "Itens", "Observação"]
+        .into_iter()
+        .enumerate()
+    {
+        control(h, 180 + i as i32, "STATIC", label, 0, [0, 0, 1, 1], small);
+    }
     let list = GetDlgItem(h, LIST);
     SendMessageW(
         list,
@@ -80,36 +82,57 @@ pub unsafe fn colors(h: HWND) {
 }
 
 /// Places the controls and returns the top of the text report.
-pub unsafe fn layout(h: HWND, state: isize, width: i32, bottom: i32) -> Option<i32> {
-    let visible = panel(state.unsigned_abs());
-    let show = |id: i32, on: bool| {
-        ShowWindow(GetDlgItem(h, id), if on { SW_SHOWNA } else { SW_HIDE });
-    };
-    for id in [86, 87, REOPEN] {
-        show(id, visible && state > 0);
-    }
+pub unsafe fn layout(
+    h: HWND,
+    state: isize,
+    left: i32,
+    width: i32,
+    top: i32,
+    bottom: i32,
+) -> Option<i32> {
+    use surface::{place, px};
+    let panel = panel(state.unsigned_abs());
     let list = GetDlgItem(h, LIST);
     let filled = state == 44 && SendMessageW(list, LVM_GETITEMCOUNT, 0, 0) > 0;
-    show(LIST, filled);
-    if !visible {
+    for id in [86, 87, REOPEN] {
+        if !panel || state <= 0 {
+            ShowWindow(GetDlgItem(h, id), SW_HIDE);
+        }
+    }
+    if !filled {
+        for id in [LIST, 180, 181, 182, 183] {
+            ShowWindow(GetDlgItem(h, id), SW_HIDE);
+        }
+    }
+    if !panel {
         return None;
     }
-    MoveWindow(GetDlgItem(h, 86), 238, 86, 104, 30, 1);
-    MoveWindow(GetDlgItem(h, 87), 350, 86, 176, 30, 1);
-    MoveWindow(GetDlgItem(h, REOPEN), 540, 88, 200, 26, 1);
-    if !filled {
-        return Some(130);
+    if state <= 0 {
+        return Some(top);
     }
-    let height = ((bottom - 44 - 130) * 55 / 100).max(120);
-    MoveWindow(list, 238, 130, width, height, 1);
-    let usable = (width - 30).max(300);
-    for (i, share) in [34, 15, 12, 39].into_iter().enumerate() {
-        SendMessageW(list, LVM_SETCOLUMNWIDTH, i, (usable * share / 100) as isize);
+    place(h, 86, left, top, 108, 33);
+    place(h, REOPEN, left + 121, top + 3, width - 312, 28);
+    place(h, 87, left + width - 182, top, 182, 33);
+    if !filled {
+        refresh_action(h);
+        return Some(top + 42);
+    }
+    let y = top + 81;
+    let rows = SendMessageW(list, LVM_GETITEMCOUNT, 0, 0) as i32;
+    let height = ((bottom - y - 24) * 53 / 100).min((rows * 28 + 24).max(110));
+    place(h, LIST, left + 8, y, width - 16, height);
+    let usable = width - 16 - 24;
+    let mut x = 0;
+    for (i, share) in [33, 16, 16, 35].into_iter().enumerate() {
+        let n = usable * share / 100;
+        SendMessageW(list, LVM_SETCOLUMNWIDTH, i, px(n) as isize);
+        place(h, 180 + i as i32, left + 12 + x, y - 31, n, 21);
+        x += n;
     }
     colors(h);
-    Some(130 + height + 8)
+    refresh_action(h);
+    Some(y + height + 19)
 }
-
 /// The list is being built, so its changes are not choices of the user.
 static FILLING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -123,7 +146,7 @@ unsafe fn fill_rows(h: HWND) {
     SendMessageW(list, LVM_DELETEALLITEMS, 0, 0);
     for (row, data) in clean::rows().into_iter().enumerate() {
         for (column, text) in data.columns.iter().enumerate() {
-            let mut text = w(text);
+            let mut text = w(&i18n::tr(text));
             let item = LVITEMW {
                 mask: LVIF_TEXT,
                 iItem: row as i32,
@@ -177,6 +200,34 @@ pub unsafe fn notify(h: HWND, data: isize) {
                 clean::mark(change.iItem as usize, on);
             }
             set(h, 19, &clean::selected(mask(h)));
+            if !FILLING.load(std::sync::atomic::Ordering::Relaxed) {
+                refresh_action(h);
+            }
         }
+    }
+}
+
+/// UI hint only. The worker independently revalidates the exact plan and row mask.
+pub unsafe fn refresh_action(h: HWND) {
+    let button = GetDlgItem(h, 87);
+    let ready = GetWindowLongPtrW(h, GWLP_USERDATA) == 44
+        && clean::valid_preview()
+        && SendMessageW(GetDlgItem(h, 21), BM_GETCHECK, 0, 0) == 0
+        && mask(h) != 0;
+    #[link(name = "user32")]
+    extern "system" {
+        fn EnableWindow(h: HWND, on: i32) -> i32;
+    }
+    EnableWindow(button, ready as i32);
+    InvalidateRect(button, nil(), 0);
+}
+pub unsafe fn expire(h: HWND) {
+    let field = GetDlgItem(h, LIST);
+    if SendMessageW(field, LVM_GETITEMCOUNT, 0, 0) > 0 && !clean::valid_preview() {
+        fill(h);
+        crate::facts::update(h, 0, None);
+        refresh_action(h);
+        crate::workspace::layout(h);
+        set(h, 19, "Prévia expirada. Analise novamente.");
     }
 }

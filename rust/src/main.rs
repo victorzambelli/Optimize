@@ -11,6 +11,7 @@ mod diagnostics;
 mod diskbench;
 mod duplicates;
 mod export;
+mod facts;
 mod gpu;
 mod hardware;
 mod hint;
@@ -35,12 +36,14 @@ mod startreg;
 mod startup;
 mod storage;
 mod strip;
+mod surface;
 mod thermal;
 mod transfer;
 mod tray;
 mod treemap;
 mod vault;
 mod widget;
+mod workspace;
 use std::{path::PathBuf, ptr::null_mut as nil, sync::Mutex};
 use vault::login;
 use windows_sys::Win32::{
@@ -49,6 +52,7 @@ use windows_sys::Win32::{
     System::LibraryLoader::GetModuleHandleW,
     UI::{Controls::*, WindowsAndMessaging::*},
 };
+use workspace::layout;
 const MENU: [&str; 74] = [
     "Visão geral",
     "Explorar pasta",
@@ -130,7 +134,7 @@ const PREFS: usize = 69;
 const ORDER: [usize; 24] = [
     0, 16, 9, 8, 11, 4, 5, 17, 10, 43, 1, 19, 21, 6, 7, 2, 3, 18, 20, 13, 14, 15, 12, PREFS,
 ];
-static RESULT: Mutex<Option<String>> = Mutex::new(None);
+static RESULT: Mutex<Option<(String, Option<facts::Facts>)>> = Mutex::new(None);
 /// Real Windows folder. Never taken from the environment, which the user can change.
 fn windows_dir() -> PathBuf {
     let mut buf = [0u16; 261];
@@ -461,6 +465,7 @@ unsafe fn start(h: HWND, id: usize) {
         }
         // Consume the unlock before validation and before entering a modal message loop.
         SendMessageW(lock, BM_SETCHECK, 1, 0);
+        cleanui::refresh_action(h);
         if SendMessageW(lock, BM_GETCHECK, 0, 0) != 1 {
             set(h, 19, "Falha ao reativar a proteção. Operação cancelada.");
             return;
@@ -492,6 +497,16 @@ unsafe fn start(h: HWND, id: usize) {
             .trim_matches('"'),
     );
     if matches!(id, 1 | 2 | 6 | 7 | 13..=15 | 49) && !path.is_absolute() {
+        facts::update(h, state, facts::guide(id));
+        layout(h);
+        set(
+            h,
+            19,
+            "Informe o caminho completo local da pasta ou do arquivo de cache.",
+        );
+        if !same {
+            workspace::form(h, id);
+        }
         set(
             h,
             12,
@@ -516,7 +531,9 @@ unsafe fn start(h: HWND, id: usize) {
             return;
         }
         use windows_sys::Win32::UI::Controls::Dialogs::*;
-        let title = w("Novo arquivo • A cópia herdará as permissões do destino");
+        let title = w(&i18n::tr(
+            "Novo arquivo • A cópia herdará as permissões do destino",
+        ));
         let mut name = [0u16; 1024];
         let mut dialog = OPENFILENAMEW {
             lStructSize: std::mem::size_of::<OPENFILENAMEW>() as u32,
@@ -541,7 +558,7 @@ unsafe fn start(h: HWND, id: usize) {
             h,
             w(&i18n::tr(&copy_prompt(&path, &target))).as_ptr(),
             w(&i18n::tr("Cópia verificada")).as_ptr(),
-            MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
+            MB_YESNOCANCEL | MB_ICONWARNING | MB_DEFBUTTON2,
         ) != IDYES
         {
             return;
@@ -563,7 +580,7 @@ unsafe fn start(h: HWND, id: usize) {
             h,
             w(&i18n::tr(&msg)).as_ptr(),
             w(&i18n::tr("Optimize • Limpeza")).as_ptr(),
-            MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
+            MB_YESNOCANCEL | MB_ICONWARNING | MB_DEFBUTTON2,
         ) != IDYES
         {
             return;
@@ -584,7 +601,7 @@ unsafe fn start(h: HWND, id: usize) {
             h,
             w(&i18n::tr(&msg)).as_ptr(),
             w(&i18n::tr(&format!("Optimize • {}", MENU[id]))).as_ptr(),
-            MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING,
+            MB_YESNOCANCEL | MB_DEFBUTTON2 | MB_ICONWARNING,
         ) != IDYES
         {
             return;
@@ -595,7 +612,7 @@ unsafe fn start(h: HWND, id: usize) {
             h,
             w(&i18n::tr(&maintenance::prompt(id))).as_ptr(),
             w(&i18n::tr("Optimize • Manutenção do Windows")).as_ptr(),
-            MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
+            MB_YESNOCANCEL | MB_ICONWARNING | MB_DEFBUTTON2,
         ) != IDYES
         {
             return;
@@ -612,7 +629,7 @@ unsafe fn start(h: HWND, id: usize) {
             h,
             w(&i18n::tr(&msg)).as_ptr(),
             w(&i18n::tr("Optimize • Solicitar saída")).as_ptr(),
-            MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING,
+            MB_YESNOCANCEL | MB_DEFBUTTON2 | MB_ICONWARNING,
         ) != IDYES
         {
             return;
@@ -629,7 +646,7 @@ unsafe fn start(h: HWND, id: usize) {
             h,
             w(&i18n::tr(&msg)).as_ptr(),
             w(&i18n::tr("Optimize • Inicialização")).as_ptr(),
-            MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING,
+            MB_YESNOCANCEL | MB_DEFBUTTON2 | MB_ICONWARNING,
         ) != IDYES
         {
             return;
@@ -649,7 +666,7 @@ unsafe fn start(h: HWND, id: usize) {
             h,
             w(&i18n::tr(&msg)).as_ptr(),
             w(&i18n::tr("Optimize • Exclusão definitiva")).as_ptr(),
-            MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
+            MB_YESNOCANCEL | MB_ICONWARNING | MB_DEFBUTTON2,
         ) != IDYES
         {
             return;
@@ -686,7 +703,7 @@ unsafe fn start(h: HWND, id: usize) {
             h,
             w(&i18n::tr(&msg)).as_ptr(),
             w("Optimize").as_ptr(),
-            MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING,
+            MB_YESNOCANCEL | MB_DEFBUTTON2 | MB_ICONWARNING,
         ) != IDYES
         {
             return;
@@ -698,7 +715,7 @@ unsafe fn start(h: HWND, id: usize) {
             h,
             w(&i18n::tr(&question)).as_ptr(),
             w(&i18n::tr("Optimize • Confirmar alteração")).as_ptr(),
-            MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
+            MB_YESNOCANCEL | MB_ICONWARNING | MB_DEFBUTTON2,
         ) != IDYES
         {
             return;
@@ -706,6 +723,9 @@ unsafe fn start(h: HWND, id: usize) {
     }
     if id != 2 && SendMessageW(GetDlgItem(h, 23), BM_GETCHECK, 0, 0) == 1 {
         tray::stop(h);
+    }
+    if !same {
+        workspace::reset(h, id);
     }
     set(h, 16, MENU[id]);
 
@@ -790,7 +810,7 @@ unsafe fn start(h: HWND, id: usize) {
                 s.push_str(&format!("\n\nHistórico não atualizado. {reason}"));
             }
         }
-        *RESULT.lock().unwrap() = Some(s);
+        *RESULT.lock().unwrap() = Some((s, facts::take()));
         PostMessageW(handle as HWND, WM_APP, 0, 0);
     });
 }
@@ -828,259 +848,38 @@ unsafe fn control(h: HWND, id: i32, class: &str, label: &str, style: u32, r: [i3
         nil(),
     );
     SendMessageW(child, WM_SETFONT, f as usize, 1);
-}
-unsafe fn layout(h: HWND) {
-    let mut r: RECT = std::mem::zeroed();
-    GetClientRect(h, &mut r);
-    let width = r.right - 260;
-    let current = strip::view(GetWindowLongPtrW(h, GWLP_USERDATA));
-    let dashboard = current == 1;
-    let live = matches!(current, 1 | 5 | 12 | 17);
-    for id in [10, 11, 21] {
-        ShowWindow(
-            GetDlgItem(h, id),
-            if (live && !(id == 21 && current == 5))
-                || matches!(current, 33 | 34)
-                || (id != 21 && (cleanui::panel(current) || current == PREFS + 1))
-                || (id == 21 && current == PREFS + 1)
-            {
-                SW_HIDE
-            } else {
-                SW_SHOWNA
-            },
-        );
-    }
-    for id in 38..=42 {
-        ShowWindow(GetDlgItem(h, id), if live { SW_SHOWNA } else { SW_HIDE });
-    }
-    MoveWindow(GetDlgItem(h, 38), 238, 62, width - 300, 22, 1);
-    MoveWindow(GetDlgItem(h, 39), 238, 86, width - 280, 29, 1);
-    MoveWindow(GetDlgItem(h, 40), 238 + width - 270, 85, 118, 200, 1);
-    MoveWindow(GetDlgItem(h, 41), 238 + width - 142, 85, 142, 30, 1);
-    MoveWindow(GetDlgItem(h, 42), 238 + width - 270, 62, 88, 22, 1);
-    ShowWindow(
-        GetDlgItem(h, 23),
-        if current == 3 { SW_SHOWNA } else { SW_HIDE },
-    );
-    ShowWindow(
-        GetDlgItem(h, 15),
-        if matches!(current, 1 | 5 | 12 | 17) {
-            SW_SHOWNA
-        } else {
-            SW_HIDE
-        },
-    );
-    MoveWindow(GetDlgItem(h, 23), 238 + width - 289, 20, 145, 30, 1);
-    let state = GetWindowLongPtrW(h, GWLP_USERDATA);
-    let busy = state < 0 && cancellable(state.unsigned_abs() - 1);
-    if live && busy {
-        // Same place as Cancelar.
-        ShowWindow(GetDlgItem(h, 41), SW_HIDE);
-    }
-    ShowWindow(
-        GetDlgItem(h, 14),
-        if busy
-            || live
-            || matches!(current, 33 | 34)
-            || cleanui::panel(current)
-            || current == PREFS + 1
-        {
-            SW_HIDE
-        } else {
-            SW_SHOWNA
-        },
-    );
-    ShowWindow(GetDlgItem(h, 22), if busy { SW_SHOWNA } else { SW_HIDE });
-    MoveWindow(GetDlgItem(h, 22), 238 + width - 100, 86, 100, 29, 1);
-    ShowWindow(
-        GetDlgItem(h, 20),
-        if dashboard { SW_SHOWNA } else { SW_HIDE },
-    );
-    MoveWindow(GetDlgItem(h, 20), 238, 130, width, 120, 1);
-    MoveWindow(GetDlgItem(h, 21), 238 + width - 180, 58, 180, 25, 1);
-    MoveWindow(GetDlgItem(h, 11), 238, 86, width - 110, 29, 1);
-    MoveWindow(GetDlgItem(h, 14), 238 + width - 100, 86, 100, 29, 1);
-    for id in [24, 25] {
-        ShowWindow(
-            GetDlgItem(h, id),
-            if current == 20 { SW_SHOWNA } else { SW_HIDE },
-        );
-    }
-    MoveWindow(GetDlgItem(h, 24), 238, 130, width - 110, 29, 1);
-    MoveWindow(GetDlgItem(h, 25), 238 + width - 100, 130, 100, 29, 1);
-    for id in [29, 30] {
-        ShowWindow(
-            GetDlgItem(h, id),
-            if matches!(current, 22 | 42 | 43) || (id == 29 && matches!(current, 13 | 39)) {
-                SW_SHOWNA
-            } else {
-                SW_HIDE
-            },
-        );
-    }
-    let checking = matches!(current, 22 | 42 | 43);
-    ShowWindow(
-        GetDlgItem(h, 79),
-        if checking { SW_SHOWNA } else { SW_HIDE },
-    );
-    ShowWindow(
-        GetDlgItem(h, 80),
-        if checking { SW_SHOWNA } else { SW_HIDE },
-    );
-    MoveWindow(GetDlgItem(h, 80), 238 + width - 384, 130, 130, 30, 1);
-    MoveWindow(GetDlgItem(h, 79), 238 + width - 246, 130, 128, 30, 1);
-    MoveWindow(
-        GetDlgItem(h, 29),
-        238,
-        130,
-        width - if checking { 392 } else { 119 },
-        30,
-        1,
-    );
-    MoveWindow(GetDlgItem(h, 30), 238 + width - 110, 130, 110, 30, 1);
-    for id in 26..=28 {
-        ShowWindow(
-            GetDlgItem(h, id),
-            if matches!(current, 4 | 23..=25) {
-                SW_SHOWNA
-            } else {
-                SW_HIDE
-            },
-        );
-        MoveWindow(GetDlgItem(h, id), 238 + (id - 26) * 167, 130, 160, 30, 1);
-    }
-    for id in 31..=32 {
-        ShowWindow(
-            GetDlgItem(h, id),
-            if matches!(current, 21 | 26 | 27) {
-                SW_SHOWNA
-            } else {
-                SW_HIDE
-            },
-        );
-        MoveWindow(GetDlgItem(h, id), 238 + (id - 31) * 192, 130, 183, 30, 1);
-    }
-    for id in 33..=37 {
-        let maintenance = matches!(current, 11 | 28..=32 | 45..=48);
-        let visible = maintenance || (id == 33 && matches!(current, 21 | 26 | 27));
-        ShowWindow(GetDlgItem(h, id), if visible { SW_SHOWNA } else { SW_HIDE });
-        let step = width / 5;
-        if maintenance {
-            MoveWindow(
-                GetDlgItem(h, id),
-                238 + (id - 33) * step,
-                130,
-                step - 4,
-                30,
-                1,
-            );
-        } else if id == 33 {
-            MoveWindow(GetDlgItem(h, id), 622, 130, 149, 30, 1);
-        }
-    }
-    let upkeep = matches!(current, 11 | 28..=32 | 45..=48);
-    for id in 81..=84 {
-        ShowWindow(GetDlgItem(h, id), if upkeep { SW_SHOWNA } else { SW_HIDE });
-        let step = width / 4;
-        MoveWindow(
-            GetDlgItem(h, id),
-            238 + (id - 81) * step,
-            166,
-            step - 4,
-            30,
-            1,
-        );
-    }
-    let choices = if GetWindowLongPtrW(h, GWLP_USERDATA) == 23 {
-        vault::count(false) as i32
-    } else {
-        0
-    };
-    for i in 0..12 {
-        let c = GetDlgItem(h, 50 + i);
-        ShowWindow(c, if i < choices { SW_SHOWNA } else { SW_HIDE });
-        MoveWindow(c, 238 + i * (width / 12), 165, width / 12, 28, 1);
-    }
-    for id in 43..=44 {
-        ShowWindow(
-            GetDlgItem(h, id),
-            if current == 3 { SW_SHOWNA } else { SW_HIDE },
-        );
-    }
-    MoveWindow(GetDlgItem(h, 43), 238, 130, 130, 200, 1);
-    MoveWindow(GetDlgItem(h, 44), 384, 136, width - 146, 28, 1);
-    let inspect = matches!(current, 5 | 33 | 34 | 40 | 41);
-    for id in 62..=65 {
-        ShowWindow(GetDlgItem(h, id), if inspect { SW_SHOWNA } else { SW_HIDE });
-    }
-    MoveWindow(GetDlgItem(h, 65), 238, 126, width, 20, 1);
-    MoveWindow(GetDlgItem(h, 62), 238, 148, width - 308, 30, 1);
-    MoveWindow(GetDlgItem(h, 63), 238 + width - 300, 148, 147, 30, 1);
-    MoveWindow(GetDlgItem(h, 64), 238 + width - 148, 148, 148, 30, 1);
-    let startup = matches!(current, 6 | 35 | 36);
-    for i in 66..=69 {
-        ShowWindow(GetDlgItem(h, i), if startup { SW_SHOWNA } else { SW_HIDE });
-    }
-    for i in [10, 11, 14] {
-        if startup {
-            ShowWindow(GetDlgItem(h, i), SW_HIDE);
-        }
-    }
-    MoveWindow(GetDlgItem(h, 69), 238, 62, width - 190, 22, 1);
-    MoveWindow(GetDlgItem(h, 66), 238, 86, width - 306, 29, 1);
-    MoveWindow(GetDlgItem(h, 67), 238 + width - 298, 86, 140, 29, 1);
-    MoveWindow(GetDlgItem(h, 68), 238 + width - 150, 86, 150, 29, 1);
-    for (id, visible, x, y, size) in [
-        (74, matches!(current, 10 | 37), 0, 130, 198),
-        (75, matches!(current, 4 | 38), 0, 166, 170),
-        (76, matches!(current, 13 | 39), width - 110, 130, 110),
-        (77, inspect, 0, 184, 180),
-        (78, inspect, 190, 184, 170),
-    ] {
-        ShowWindow(GetDlgItem(h, id), if visible { SW_SHOWNA } else { SW_HIDE });
-        MoveWindow(GetDlgItem(h, id), 238 + x, y, size, 30, 1);
-    }
-    let cleaning = cleanui::layout(h, GetWindowLongPtrW(h, GWLP_USERDATA), width, r.bottom);
-    let top = if let Some(top) = cleaning {
-        top
-    } else if upkeep {
-        208
-    } else if inspect {
-        226
-    } else if matches!(current, 4 | 38) {
-        205
-    } else if matches!(current, 10 | 37 | 13 | 39) {
-        175
-    } else if choices > 0 {
-        200
-    } else if dashboard {
-        264
-    } else if matches!(current, 3 | 4 | 11 | 20..=32 | 42 | 43) {
-        175
-    } else {
-        132
-    };
-    let top = strip::layout(h, current, width, top);
-    MoveWindow(GetDlgItem(h, 12), 238, top, width, r.bottom - 44 - top, 1);
-    MoveWindow(GetDlgItem(h, 19), 238, r.bottom - 33, width, 24, 1);
-    for (id, offset, sz) in [(15, 278, 132), (17, 136, 64), (18, 68, 68)] {
-        MoveWindow(GetDlgItem(h, id), 238 + width - offset, 20, sz, 30, 1);
-    }
+    surface::skin(child, id);
 }
 unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
     match m {
         WM_ERASEBKGND => {
-            let dc = a as HDC;
-            let mut r: RECT = std::mem::zeroed();
-            GetClientRect(h, &mut r);
-            SetDCBrushColor(dc, navigation::bg());
-            FillRect(dc, &r, GetStockObject(DC_BRUSH));
+            surface::background(h, a as HDC);
             return 1;
+        }
+        WM_TIMER if a == surface::ANIMATION => surface::animate(h),
+        WM_DPICHANGED => {
+            let r = &*(b as *const RECT);
+            SetWindowPos(
+                h,
+                nil(),
+                r.left,
+                r.top,
+                r.right - r.left,
+                r.bottom - r.top,
+                SWP_NOACTIVATE | SWP_NOZORDER,
+            );
+            layout(h);
+        }
+        WM_COMMAND
+            if matches!(a >> 16, 0x100 | 0x200)
+                && matches!(a & 65535, 11 | 12 | 24 | 29 | 39 | 62 | 66 | 70 | 90) =>
+        {
+            InvalidateRect(h, nil(), 1);
         }
         WM_CREATE => {
             let dark = 1i32;
             DwmSetWindowAttribute(h, 20, (&dark as *const i32).cast(), 4);
-            let normal = font(16, false);
+            let normal = font(15, false);
             let small = font(14, true);
             control(
                 h,
@@ -1089,7 +888,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
                 "Optimize",
                 0,
                 [18, 5, 137, 40],
-                font(26, true),
+                font(20, true),
             );
             control(
                 h,
@@ -1114,7 +913,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
                 11,
                 "EDIT",
                 &std::env::var("USERPROFILE").unwrap_or_default(),
-                WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL as u32,
+                WS_TABSTOP | ES_AUTOHSCROLL as u32,
                 [238, 86, 510, 29],
                 normal,
             );
@@ -1125,7 +924,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
                 "",
                 WS_VSCROLL | WS_TABSTOP | (ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL) as u32,
                 [238, 135, 610, 400],
-                font(17, false),
+                font(16, false),
             );
             SendMessageW(GetDlgItem(h, 12), EM_SETMARGINS as u32, 3, 20 | (20 << 16));
             for (row, &i) in ORDER.iter().enumerate() {
@@ -1148,16 +947,11 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
                     normal,
                 );
             }
-            let version = env!("CARGO_PKG_VERSION_PRE").replace("alpha.", "α");
             control(
                 h,
                 13,
                 "STATIC",
-                &format!(
-                    "{}.{} {version}",
-                    env!("CARGO_PKG_VERSION_MAJOR"),
-                    env!("CARGO_PKG_VERSION_MINOR")
-                ),
+                env!("CARGO_PKG_VERSION"),
                 0,
                 [153, 14, 65, 24],
                 small,
@@ -1242,7 +1036,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
                 24,
                 "EDIT",
                 "",
-                WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL as u32,
+                WS_TABSTOP | ES_AUTOHSCROLL as u32,
                 [0, 0, 160, 29],
                 normal,
             );
@@ -1271,7 +1065,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
                 29,
                 "EDIT",
                 "",
-                WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL as u32,
+                WS_TABSTOP | ES_AUTOHSCROLL as u32,
                 [0, 0, 100, 30],
                 normal,
             );
@@ -1330,7 +1124,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
                 39,
                 "EDIT",
                 "",
-                WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL as u32,
+                WS_TABSTOP | ES_AUTOHSCROLL as u32,
                 [0, 0, 200, 28],
                 normal,
             );
@@ -1398,7 +1192,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
                 62,
                 "EDIT",
                 "",
-                WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL as u32,
+                WS_TABSTOP | ES_AUTOHSCROLL as u32,
                 [0, 0, 300, 30],
                 normal,
             );
@@ -1427,7 +1221,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
                 66,
                 "EDIT",
                 "",
-                WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL as u32,
+                WS_TABSTOP | ES_AUTOHSCROLL as u32,
                 [0, 0, 250, 30],
                 normal,
             );
@@ -1458,12 +1252,13 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
                 70,
                 "EDIT",
                 "",
-                WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL as u32,
+                WS_TABSTOP | ES_AUTOHSCROLL as u32,
                 [18, 49, 195, 29],
                 normal,
             );
             SendMessageW(GetDlgItem(h, 70), EM_SETLIMITTEXT, 128, 0);
             i18n::search_hint(h);
+            i18n::field_hints(h);
             for (id, label) in [(71, "Tema"), (72, "Cor")] {
                 control(
                     h,
@@ -1495,6 +1290,43 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
                     small,
                 );
             }
+            let group = font(11, true);
+            for (i, label) in ["COMPUTADOR", "ARQUIVOS E ESPAÇO", "SEGURANÇA E AJUSTES"]
+                .iter()
+                .enumerate()
+            {
+                control(
+                    h,
+                    97 + i as i32,
+                    "STATIC",
+                    label,
+                    0x200, // SS_CENTERIMAGE
+                    [0, 0, 1, 1],
+                    group,
+                );
+            }
+            control(h, facts::ID, "STATIC", "", 0xD, [0, 0, 1, 1], small);
+            control(
+                h,
+                89,
+                "BUTTON",
+                "",
+                WS_TABSTOP | BS_OWNERDRAW as u32,
+                [0, 0, 1, 1],
+                small,
+            );
+            control(h, 185, "STATIC", "", 0x200, [0, 0, 1, 1], small);
+            for id in [186, 187] {
+                control(
+                    h,
+                    id,
+                    "BUTTON",
+                    "",
+                    WS_TABSTOP | BS_OWNERDRAW as u32,
+                    [0, 0, 1, 1],
+                    small,
+                );
+            }
             cleanui::create(h, normal, small);
             strip::create(h, normal, small);
             navigation::restore(h);
@@ -1508,10 +1340,16 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
         WM_SETTINGCHANGE | WM_SYSCOLORCHANGE => navigation::restore(h),
         WM_COMMAND if strip::BUTTONS.contains(&a) => strip::click(h, a),
         WM_GETMINMAXINFO => {
-            (*(b as *mut MINMAXINFO)).ptMinTrackSize = POINT { x: 888, y: 700 };
+            (*(b as *mut MINMAXINFO)).ptMinTrackSize = POINT { x: 810, y: 650 };
         }
         WM_NOTIFY => cleanui::notify(h, b),
         WM_COMMAND if (81..=84).contains(&a) => start(h, a - 37),
+        WM_COMMAND if a == 15 || a == cleanui::REOPEN as usize => {
+            InvalidateRect(GetDlgItem(h, a as i32), nil(), 0);
+        }
+        WM_COMMAND if a == 21 => {
+            cleanui::refresh_action(h);
+        }
         WM_COMMAND if a == 86 => start(h, 43),
         WM_COMMAND if a == 87 => start(h, 48),
         WM_COMMAND if (74..=78).contains(&a) => start(h, a - 38),
@@ -1523,18 +1361,24 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
             }
         }
         WM_SIZE if a != SIZE_MINIMIZED as usize => {
-            navigation::arrange(h);
             layout(h);
+            RedrawWindow(
+                h,
+                nil(),
+                nil(),
+                RDW_ERASE | RDW_INVALIDATE | RDW_ALLCHILDREN,
+            );
         }
         // Without this Windows clears each button in white before it is drawn.
         WM_CTLCOLORBTN => {
             SetDCBrushColor(a as HDC, navigation::card());
             return GetStockObject(DC_BRUSH) as isize;
         }
-        WM_CTLCOLOREDIT | WM_CTLCOLORSTATIC => {
+        WM_CTLCOLOREDIT | WM_CTLCOLORSTATIC | WM_CTLCOLORLISTBOX => {
             let dc = a as HDC;
             let id = GetDlgCtrlID(b as HWND);
-            let color = if id == 11
+            let color = if m == WM_CTLCOLORLISTBOX
+                || id == 11
                 || id == 12
                 || id == 24
                 || id == 29
@@ -1546,12 +1390,16 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
             {
                 navigation::card()
             } else {
-                navigation::bg()
+                if matches!(id, 9 | 13 | 73 | 97..=99) {
+                    surface::side()
+                } else {
+                    navigation::bg()
+                }
             };
             SetTextColor(
                 dc,
-                if id == 9 || id == 10 {
-                    navigation::accent()
+                if matches!(id,10|13|19|38|42|44|65|69|97..=99|180..=183) {
+                    surface::muted()
                 } else {
                     navigation::ink()
                 },
@@ -1560,6 +1408,10 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
             SetDCBrushColor(dc, color);
             return GetStockObject(DC_BRUSH) as isize;
         }
+        WM_DRAWITEM if a == facts::ID as usize => {
+            facts::paint(&*(b as *const DRAWITEMSTRUCT));
+            return 1;
+        }
         WM_DRAWITEM if a == 20 => {
             chart::paint(&*(b as *const DRAWITEMSTRUCT));
             return 1;
@@ -1567,68 +1419,37 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
         WM_DRAWITEM => {
             let d = &*(b as *const DRAWITEMSTRUCT);
             let panel = strip::view(GetWindowLongPtrW(h, GWLP_USERDATA));
-            let active = panel + 100 == a
-                || (matches!(panel, 42 | 43) && a == 122)
-                || (panel == 49 && a == 144)
-                || (matches!(panel, 28..=32 | 45..=48) && a == 111);
-            let mut r = d.rcItem;
-            SetDCBrushColor(
-                d.hDC,
-                if active || d.itemState & ODS_SELECTED != 0 {
-                    navigation::accent()
-                } else {
-                    navigation::card()
-                },
-            );
-            FillRect(d.hDC, &r, GetStockObject(DC_BRUSH));
-            SetTextColor(
-                d.hDC,
-                if active || d.itemState & ODS_SELECTED != 0 {
-                    navigation::bg()
-                } else {
-                    navigation::ink()
-                },
-            );
-            SetBkMode(d.hDC, TRANSPARENT as i32);
-            if d.itemState & ODS_FOCUS != 0 {
-                DrawFocusRect(d.hDC, &r);
-            }
-            r.left += if strip::BUTTONS.contains(&a) { 8 } else { 14 };
-            DrawTextW(
-                d.hDC,
-                w(&i18n::tr(match a {
-                    14 => "Pasta…",
-                    26..=28 => MENU[a - 4],
-                    67 | 68 => MENU[a - 33],
-                    63 | 64 => MENU[a - 31],
-                    76 => "Medir A/B",
-                    74..=78 => MENU[a - 38],
-                    71 => "Tema",
-                    72 => "Cor",
-                    41 => "Zerar amostras",
-                    31..=37 => MENU[a - 6],
-                    30 => "Comparar",
-                    79 => "Integridade",
-                    80 => "Prévia cache",
-                    25 => "Buscar",
-                    22 => "Cancelar",
-                    17 => "CSV",
-                    18 => "JSON",
-                    81..=84 => MENU[a - 37],
-                    86 => "Analisar",
-                    87 => "Limpar selecionados",
-                    91..=96 => strip::name(panel, a),
-                    a if a > 100 && ORDER.contains(&(a - 101)) => MENU[a - 101],
-                    _ => "",
-                }))
-                .as_ptr(),
-                -1,
-                &mut r,
-                DT_SINGLELINE | DT_VCENTER,
-            );
+            let label = i18n::tr(match a {
+                14 => "Pasta…",
+                186 => workspace::toggle_label(),
+                187 => "Arquivo…",
+                26..=28 => MENU[a - 4],
+                67 | 68 => MENU[a - 33],
+                63 | 64 => MENU[a - 31],
+                76 => "Medir A/B",
+                74..=78 => MENU[a - 38],
+                71 => "Tema",
+                72 => "Cor",
+                41 => "Zerar amostras",
+                31..=37 => MENU[a - 6],
+                30 => "Comparar",
+                79 => "Integridade",
+                80 => "Prévia cache",
+                25 => "Buscar",
+                22 => "Cancelar",
+                17 => "CSV",
+                18 => "JSON",
+                81..=84 => MENU[a - 37],
+                89 => workspace::action_label(surface::parent(panel.saturating_sub(1))),
+                86 => "Analisar",
+                87 => "Limpar selecionados",
+                91..=96 => strip::name(panel, a),
+                a if a > 100 && ORDER.contains(&(a - 101)) => MENU[a - 101],
+                _ => "",
+            });
+            surface::button(h, a, d, &label);
             return 1;
         }
-
         WM_COMMAND if a & 65535 == 40 && a >> 16 == CBN_SELCHANGE as usize => {
             let i = SendMessageW(GetDlgItem(h, 40), CB_GETCURSEL, 0, 0);
             if let Some(rate) = RATES.get(i as usize) {
@@ -1667,10 +1488,24 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
         WM_COMMAND if a == 23 => tray::enable(h),
         WM_COMMAND if matches!(a & 65535, 11 | 29) && (a >> 16) == EN_CHANGE as usize => {
             let state = GetWindowLongPtrW(h, GWLP_USERDATA);
+            if a & 65535 == 11 && matches!(state, 14..=16 | 19) {
+                if state != 14 {
+                    SendMessageW(GetDlgItem(h, 21), BM_SETCHECK, 1, 0);
+                }
+                facts::update(h, state, facts::guide(state as usize - 1));
+                set(
+                    h,
+                    12,
+                    "Caminho alterado. Revise o arquivo antes de continuar.",
+                );
+                layout(h);
+            }
             if let Some(message) = invalidation(state) {
                 if state < 0 {
                     storage::CANCEL.store(true, std::sync::atomic::Ordering::Relaxed);
                 }
+                facts::update(h, 0, None);
+                layout(h);
                 set(h, 12, message);
             }
             if a & 65535 == 29 {
@@ -1703,6 +1538,9 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
         }
         WM_TIMER if a == 1 => {
             let current = GetWindowLongPtrW(h, GWLP_USERDATA);
+            if current == 44 {
+                cleanui::expire(h);
+            }
             if matches!(current, 1 | 5 | 12 | 17)
                 && SendMessageW(GetDlgItem(h, 15), BM_GETCHECK, 0, 0) == 1
             {
@@ -1723,10 +1561,12 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
             diskbench::cancel();
             storage::CANCEL.store(true, std::sync::atomic::Ordering::Relaxed);
         }
+        WM_COMMAND if a == 186 => workspace::toggle(h),
+        WM_COMMAND if a == 187 => workspace::choose_file(h),
         WM_COMMAND if a == 14 => {
             use windows_sys::Win32::{System::Com::*, UI::Shell::*};
             let mut buf = [0u16; 260];
-            let caption = w("Escolha uma pasta local");
+            let caption = w(&i18n::tr("Escolha uma pasta local"));
             let info = BROWSEINFOW {
                 hwndOwner: h,
                 pszDisplayName: buf.as_mut_ptr(),
@@ -1742,7 +1582,16 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
                 CoTaskMemFree(item.cast());
             }
         }
-        WM_COMMAND if a > 100 && ORDER.contains(&(a - 101)) => start(h, a - 101),
+        WM_COMMAND if a == 89 => {
+            let state = GetWindowLongPtrW(h, GWLP_USERDATA);
+            if state > 0 {
+                let id = surface::parent((state - 1) as usize);
+                if !workspace::action_label(id).is_empty() {
+                    start(h, id);
+                }
+            }
+        }
+        WM_COMMAND if a > 100 && ORDER.contains(&(a - 101)) => workspace::select(h, a - 101),
         WM_COMMAND if matches!(a, 17 | 18) && GetWindowLongPtrW(h, GWLP_USERDATA) > 0 => {
             let field = GetDlgItem(h, 12);
             let mut buf = vec![0u16; GetWindowTextLengthW(field) as usize + 1];
@@ -1750,12 +1599,14 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
             export::save(h, &String::from_utf16_lossy(&buf[..n as usize]), a == 18);
         }
         WM_APP => {
-            if let Some(mut s) = RESULT.lock().unwrap().take() {
+            let result = RESULT.lock().unwrap().take();
+            if let Some((mut s, mut data)) = result {
                 if let Some(message) = discard_preview(
                     GetWindowLongPtrW(h, GWLP_USERDATA),
                     storage::CANCEL.load(std::sync::atomic::Ordering::Relaxed),
                 ) {
                     s = message.into();
+                    data = None;
                 }
                 InvalidateRect(GetDlgItem(h, 20), nil(), 0);
                 if SendMessageW(GetDlgItem(h, 23), BM_GETCHECK, 0, 0) == 1 {
@@ -1771,13 +1622,15 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
                     set(h, 12, &format!("\n{s}"));
                 }
                 SetWindowLongPtrW(h, GWLP_USERDATA, GetWindowLongPtrW(h, GWLP_USERDATA).abs());
+                let ready = GetWindowLongPtrW(h, GWLP_USERDATA);
+                facts::update(h, ready, data.or_else(|| facts::guide(ready as usize - 1)));
                 if GetWindowLongPtrW(h, GWLP_USERDATA) == 44 {
                     cleanui::fill(h);
                 }
                 layout(h);
                 let next = NEXT.swap(0, std::sync::atomic::Ordering::Relaxed);
                 if next > 0 {
-                    start(h, next - 1);
+                    workspace::select(h, next - 1);
                 }
             }
         }
@@ -1836,7 +1689,7 @@ fn main() {
         return;
     }
     unsafe {
-        SetProcessDPIAware();
+        surface::init_dpi();
         prefs::load();
         windows_sys::Win32::System::Com::CoInitializeEx(nil(), 2);
         let class = w("OptimizeAlpha");
@@ -1844,12 +1697,16 @@ fn main() {
         let wc = WNDCLASSW {
             lpfnWndProc: Some(proc),
             hInstance: instance,
+            hIcon: surface::icon(32),
             hCursor: LoadCursorW(nil(), IDC_ARROW),
             hbrBackground: nil(),
             lpszClassName: class.as_ptr(),
             ..std::mem::zeroed()
         };
         assert_ne!(RegisterClassW(&wc), 0);
+        let mut work: RECT = std::mem::zeroed();
+        SystemParametersInfoW(SPI_GETWORKAREA, 0, (&mut work as *mut RECT).cast(), 0);
+        let d = surface::dpi(GetDesktopWindow());
         let h = CreateWindowExW(
             0,
             class.as_ptr(),
@@ -1862,8 +1719,8 @@ fn main() {
             WS_OVERLAPPEDWINDOW | WS_VISIBLE | WS_CLIPCHILDREN,
             CW_USEDEFAULT,
             CW_USEDEFAULT,
-            1080,
-            725,
+            (1140 * d / 96).min((work.right - work.left).max(810)),
+            (810 * d / 96).min((work.bottom - work.top).max(650)),
             nil(),
             nil(),
             instance,
@@ -1872,6 +1729,7 @@ fn main() {
         assert!(!h.is_null());
         let mut msg = std::mem::zeroed();
         while GetMessageW(&mut msg, nil(), 0, 0) > 0 {
+            surface::hover(h, &msg);
             if navigation::shortcut(h, &msg) {
                 continue;
             }

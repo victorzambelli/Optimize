@@ -1,5 +1,5 @@
 //! On-demand, local startup inventory. Never return command lines to the UI.
-use crate::diagnostics::query;
+use crate::diagnostics::measured;
 
 const INVENTORY: &str = r#"
 function filename([string]$command) {
@@ -56,6 +56,8 @@ try {
             }
             entry $_.Name (filename $_.PathName) "$mode / $(state $_.State)"
         }
+    $servicesCount = $entries
+    $serviceRows = $shown
     "Exibidos $shown de $entries serviços visíveis."
 } catch { 'Consulta de serviços indisponível ou parcial.' }
 ''
@@ -77,8 +79,11 @@ try {
         if (!$names) { $names = '—' }
         entry $task.TaskName ($names -join ', ') "$mode / $(state $task.State)"
     }
+    $tasksCount = $entries
+    if ($null -ne $serviceRows) { $shownCount = $serviceRows + $shown }
     "Exibidas $shown de $entries tarefas visíveis."
 } catch { 'Consulta de tarefas indisponível ou parcial.' }
+"OPT4|$servicesCount|$tasksCount|$shownCount"
 "#;
 
 fn classify(raw: &str) -> String {
@@ -102,7 +107,10 @@ fn classify(raw: &str) -> String {
 }
 
 pub fn report() -> String {
-    classify(&query(INVENTORY))
+    classify(&measured(
+        INVENTORY,
+        ["Serviços visíveis", "Tarefas visíveis", "Linhas exibidas"],
+    ))
 }
 
 #[cfg(test)]

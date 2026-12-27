@@ -114,6 +114,13 @@ fn section(out: &mut String, title: &str, result: Result<Vec<String>, String>) {
 
 pub fn report() -> String {
     let mut out = String::from("Inicialização   ·   Somente leitura\nEntradas cadastradas podem estar desativadas. RunOnce indica execução única.\n");
+    let mut counts = [Some(0usize); 3];
+    let mut add = |group: usize, items: Result<Vec<String>, String>| {
+        counts[group] = counts[group]
+            .zip(items.as_ref().ok())
+            .map(|(n, v)| n + v.len());
+        items
+    };
     for (root, title, view) in [
         (HKEY_CURRENT_USER, "Usuário", 0),
         (HKEY_LOCAL_MACHINE, "Computador (64 bits)", KEY_WOW64_64KEY),
@@ -123,12 +130,26 @@ pub fn report() -> String {
             section(
                 &mut out,
                 &format!("{title}   /   {key}"),
-                values(root, key, view),
+                add((key == "RunOnce") as usize, values(root, key, view)),
             );
         }
     }
-    section(&mut out, "Pasta Inicializar   /   Usuário", folder(7));
-    section(&mut out, "Pasta Inicializar   /   Todos", folder(24));
+    section(
+        &mut out,
+        "Pasta Inicializar   /   Usuário",
+        add(2, folder(7)),
+    );
+    section(
+        &mut out,
+        "Pasta Inicializar   /   Todos",
+        add(2, folder(24)),
+    );
+    let [run, once, folder] = counts.map(|n| n.map_or_else(|| "—".into(), |v| v.to_string()));
+    crate::facts::stage([
+        ("Run", run),
+        ("RunOnce", once),
+        ("Pasta Inicializar", folder),
+    ]);
     out
 }
 

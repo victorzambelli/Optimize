@@ -186,8 +186,15 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
                     GetStockObject(DC_BRUSH),
                 );
             };
-            fill(0, 0, SIZE.0, SIZE.1, navigation::card());
-            fill(0, 0, 3, SIZE.1, navigation::accent());
+            fill(0, 0, SIZE.0, SIZE.1, navigation::bg());
+            surface::box_at(
+                dc,
+                surface::rect(0, 0, SIZE.0, SIZE.1),
+                navigation::card(),
+                surface::edge(),
+                8,
+            );
+
             let f = font(15, true);
             let old = SelectObject(dc, f);
             SetBkMode(dc, TRANSPARENT as i32);
@@ -201,7 +208,11 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
                     let full = SIZE.0 - 28;
                     fill(14, y + 20, 14 + full, y + 22, navigation::bg());
                     let color = if v >= 90.0 {
-                        0x5050f0
+                        if navigation::contrast() {
+                            navigation::accent()
+                        } else {
+                            surface::tone(0xaaa2ff, 0x4331ad)
+                        }
                     } else {
                         navigation::accent()
                     };

@@ -701,6 +701,14 @@ pub fn analyze() -> String {
         return "Análise cancelada. Nada foi removido.".into();
     }
     let text = summary(&found, skipped, &review);
+    crate::facts::stage([
+        (
+            "Espaço medido",
+            size(found.iter().map(|f| f.allocated).sum()),
+        ),
+        ("Grupos listados", found.len().to_string()),
+        ("Ignorados", skipped.to_string()),
+    ]);
     if !found.is_empty() {
         *plan() = Some(Plan {
             at: Instant::now(),
@@ -886,6 +894,9 @@ pub fn mark(row: usize, on: bool) {
 fn premarked(f: &Found, choice: &BTreeSet<String>) -> bool {
     f.busy.is_none() && f.group.kind != Kind::RecycleBin && choice.contains(f.group.label)
 }
+pub fn valid_preview() -> bool {
+    plan().as_ref().is_some_and(|p| p.at.elapsed() < EXPIRES)
+}
 /// One line per group of the current preview, in the order used by the masks.
 pub fn rows() -> Vec<Row> {
     let guard = plan();
@@ -1028,6 +1039,9 @@ pub fn confirmation(mask: u64, reopen: bool) -> Option<String> {
     } else {
         (Vec::new(), Vec::new())
     };
+    if reopen {
+        text.push_str("\nAs abas do navegador podem não voltar ao reabrir os aplicativos.\n");
+    }
     if !restarts.is_empty() {
         let labels: Vec<_> = restarts.iter().map(|(t, _)| t.label()).collect();
         text.push_str(&format!(
@@ -1106,6 +1120,14 @@ pub fn execute(mask: u64, owner: usize) -> String {
         }
     }
     let after = crate::storage::free_space(&p.drive).map(|v| v.0);
+    crate::facts::stage([
+        ("Itens removidos", total.removed.to_string()),
+        ("Espaço dos removidos", size(total.allocated)),
+        (
+            "Ignorados",
+            total.ignored.values().sum::<usize>().to_string(),
+        ),
+    ]);
     report(&total, before.zip(after), &lines, stopped())
 }
 

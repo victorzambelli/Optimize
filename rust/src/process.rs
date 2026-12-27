@@ -432,6 +432,19 @@ pub fn report() -> String {
             if let Ok(mut previous) = PREVIOUS.lock() {
                 update(&mut rows, &mut previous, processors);
             }
+            let peak = rows.iter().filter_map(|r| r.ram).max();
+            let busy = rows.iter().filter_map(|r| r.cpu).reduce(f64::max);
+            crate::facts::stage([
+                ("Processos", rows.len().to_string()),
+                (
+                    "Maior uso de RAM",
+                    peak.map_or_else(|| "—".into(), |v| format!("{:.1} MiB", v as f64 / 1048576.)),
+                ),
+                (
+                    "Maior uso de CPU",
+                    busy.map_or_else(|| "—".into(), |v| format!("{v:.1}%")),
+                ),
+            ]);
             filters::capture(&rows);
             render(rows)
         }

@@ -134,6 +134,7 @@ pub unsafe fn relabel(h: HWND) {
         SetWindowTextW(GetDlgItem(h, id), w(&tr(&text)).as_ptr());
     }
     search_hint(h);
+    field_hints(h);
     choices(h);
     treemap::refresh();
     RedrawWindow(
@@ -156,6 +157,15 @@ pub unsafe fn choices(h: HWND) {
         }
         let pick = if now < 0 { first } else { now as usize };
         SendMessageW(combo, CB_SETCURSEL, pick, 0);
+    }
+}
+pub unsafe fn field_hints(h: HWND) {
+    for (id, label) in [
+        (39, "Localizar no relatório"),
+        (24, "Nome ou extensão"),
+        (29, "Caminho de destino"),
+    ] {
+        hint::set(GetDlgItem(h, id), &tr(label));
     }
 }
 pub unsafe fn search_hint(h: HWND) {

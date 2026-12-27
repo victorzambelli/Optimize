@@ -327,6 +327,15 @@ fn isolated_name(s: &str) -> Option<&str> {
 fn inventory(base: &Path) -> Result<String> {
     let mut out=String::from("QUARENTENA    •    Arquivos fora do cache\nPara restaurar, cole o caminho original no campo superior, desmarque o bloqueio e clique em Restaurar cache.\n\n");
     let mut count = 0;
+    let mut verified = 0;
+    let mut bytes = 0u64;
+    let inventory_summary = |count: usize, verified: usize, bytes: u64| {
+        crate::facts::stage([
+            ("Itens exibidos", count.to_string()),
+            ("Identidade confirmada", verified.to_string()),
+            ("Tamanho confirmado", crate::facts::size(bytes)),
+        ])
+    };
     for (i, rel) in DIRS.iter().enumerate() {
         let Some(t) = store(base, i, "", false)? else {
             continue;
@@ -341,10 +350,15 @@ fn inventory(base: &Path) -> Result<String> {
             };
             if count >= 200 {
                 out.push_str("Exibindo os primeiros 200 itens.");
+                inventory_summary(count, verified, bytes);
                 return Ok(out);
             }
             let status = match t.open(&leaf, false) {
-                Ok((_, tag, len)) if tag == leaf => format!("{} bytes", len),
+                Ok((_, tag, len)) if tag == leaf => {
+                    verified += 1;
+                    bytes = bytes.saturating_add(len);
+                    format!("{} bytes", len)
+                }
                 _ => "Identidade não confirmada".into(),
             };
             out.push_str(&format!(
@@ -354,6 +368,7 @@ fn inventory(base: &Path) -> Result<String> {
             count += 1;
         }
     }
+    inventory_summary(count, verified, bytes);
     if count == 0 {
         out.push_str("Nenhum item na quarentena central.")
     }
@@ -450,6 +465,11 @@ fn run(path: &Path, operation: u8) -> Result<String> {
     }
     let (f, tag, len) = t.open(&t.name, true)?;
     if operation == 0 {
+        crate::facts::stage([
+            ("Arquivo verificado", crate::facts::size(len)),
+            ("Validade inicial", "2 min".into()),
+            ("Operação", "Somente leitura".into()),
+        ]);
         *pending = Some((path.to_owned(), tag, Instant::now()));
         return Ok(format!("{} • {} bytes\nIsolamento local por renomeação. Não libera espaço. O navegador pode recriar o nome, impedindo a restauração. Confirme em até 2 minutos.",path.display(),len));
     }
@@ -459,6 +479,11 @@ fn run(path: &Path, operation: u8) -> Result<String> {
         return Err("Refaça a prévia para este arquivo".into());
     }
     move_checked(&base, index, &t, &f, &tag)?;
+    crate::facts::stage([
+        ("Arquivo isolado", crate::facts::size(len)),
+        ("Local", "Quarentena".into()),
+        ("Espaço liberado", "0 B".into()),
+    ]);
     Ok(format!(
         "Isolado como {tag}. Para restaurar, use o caminho original."
     ))
@@ -470,7 +495,17 @@ pub fn quarantine(path: &Path) -> String {
     run(path, 1).unwrap_or_else(|e| format!("Recusado: {e}"))
 }
 pub fn restore(path: &Path) -> String {
-    run(path, 2).unwrap_or_else(|e| format!("Recusado: {e}"))
+    match run(path, 2) {
+        Ok(text) => {
+            crate::facts::stage([
+                ("Restauração", "Concluída".into()),
+                ("Destino", "Pasta original".into()),
+                ("Substituições", "0".into()),
+            ]);
+            text
+        }
+        Err(e) => format!("Recusado: {e}"),
+    }
 }
 
 #[cfg(test)]

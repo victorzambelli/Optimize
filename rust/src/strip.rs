@@ -45,11 +45,14 @@ fn actions(current: usize) -> (&'static str, &'static [usize]) {
 fn action(current: usize, control: usize) -> Option<usize> {
     actions(current).1.get(control.checked_sub(91)?).copied()
 }
+pub fn is_protected(current: usize, control: usize) -> bool {
+    action(current, control).is_some_and(protected)
+}
 pub fn name(current: usize, control: usize) -> &'static str {
     action(current, control).map_or("", |id| MENU[id])
 }
 pub unsafe fn create(h: HWND, normal: HFONT, small: HFONT) {
-    let style = WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL as u32;
+    let style = WS_TABSTOP | ES_AUTOHSCROLL as u32;
     control(h, FIELD, "EDIT", "", style, [0, 0, 100, 30], normal);
     SendMessageW(GetDlgItem(h, FIELD), EM_SETLIMITTEXT, 256, 0);
     for id in BUTTONS {
@@ -66,7 +69,7 @@ pub unsafe fn text(h: HWND) -> String {
         .to_owned()
 }
 /// Places the row at `top` and returns where the report starts.
-pub unsafe fn layout(h: HWND, current: usize, width: i32, top: i32) -> i32 {
+pub unsafe fn layout(h: HWND, current: usize, left: i32, width: i32, top: i32) -> i32 {
     static SHOWN: Mutex<usize> = Mutex::new(0);
     let (hint, list) = actions(current);
     {
@@ -84,39 +87,57 @@ pub unsafe fn layout(h: HWND, current: usize, width: i32, top: i32) -> i32 {
             }
         }
     }
+    use surface::place;
     let n = list.len() as i32;
-    let step = if hint.is_empty() {
-        (width / n.max(1)).min(180)
-    } else if n >= 4 {
-        114
+    let with_field = !hint.is_empty();
+    let stack = with_field && width < n * 136 + 176;
+    let tools = if with_field && !stack {
+        (n * 153).min(width - 172)
     } else {
-        134
+        width
     };
-    let field = GetDlgItem(h, FIELD);
-    ShowWindow(field, if hint.is_empty() { SW_HIDE } else { SW_SHOWNA });
-    let left = if hint.is_empty() { 0 } else { width - n * step };
-    MoveWindow(field, 238, top, left - 6, 30, 1);
-    // A crowded row shares the width according to the length of each label.
-    let long = |id: usize| i18n::tr(name(current, id)).chars().count() as i32 + 2;
-    let sum: i32 = BUTTONS.take(list.len()).map(long).sum();
-    let crowded = !hint.is_empty() || step < 180;
-    let mut x = 0;
+    let indent = width - tools;
+    if with_field {
+        place(
+            h,
+            FIELD,
+            left + 7,
+            top + 7,
+            if stack { width - 14 } else { indent - 24 },
+            20,
+        );
+    } else {
+        ShowWindow(GetDlgItem(h, FIELD), SW_HIDE);
+    }
+    let mut y = top + if stack { 44 } else { 0 };
+    let columns = if n > 3 && tools / n < 124 {
+        (n + 1) / 2
+    } else {
+        n.max(1)
+    };
+    let step = if n <= 1 { 193 } else { (tools + 8) / columns };
     for (i, id) in BUTTONS.enumerate() {
-        let c = GetDlgItem(h, id as i32);
         let i = i as i32;
-        ShowWindow(c, if i < n { SW_SHOWNA } else { SW_HIDE });
-        let size = match crowded && i < n {
-            true if hint.is_empty() => width * long(id) / sum,
-            true => n * step * long(id) / sum,
-            false => step,
-        };
-        MoveWindow(c, 238 + left + x, top, size - 4, 30, 1);
-        x += size;
+        if i < n {
+            if i != 0 && i % columns == 0 {
+                y += 41;
+            }
+            place(
+                h,
+                id as i32,
+                left + indent + (i % columns) * step,
+                y,
+                step - 8,
+                33,
+            );
+        } else {
+            ShowWindow(GetDlgItem(h, id as i32), SW_HIDE);
+        }
     }
     if n == 0 {
         top
     } else {
-        top + 38
+        y + 41
     }
 }
 
@@ -176,7 +197,7 @@ pub fn run(id: usize, path: &Path, extra: &str, owner: usize) -> String {
 
 unsafe fn text_size(h: HWND) {
     let field = GetDlgItem(h, 12);
-    let size = if prefs::get().large { 22 } else { 17 };
+    let size = surface::px(if prefs::get().large { 22 } else { 16 });
     let old = SendMessageW(field, WM_GETFONT, 0, 0);
     SendMessageW(field, WM_SETFONT, font(size, false) as usize, 1);
     DeleteObject(old as HGDIOBJ);
@@ -263,6 +284,17 @@ pub unsafe fn click(h: HWND, control: usize) {
 }
 pub fn preferences() -> String {
     let p = prefs::get();
+    facts::stage([
+        (
+            "Idioma",
+            if p.english { "English" } else { "Português" }.into(),
+        ),
+        ("Tema", if p.light { "Claro" } else { "Escuro" }.into()),
+        (
+            "Módulos visíveis",
+            format!("{} / {}", ORDER.len() - p.hidden.len(), ORDER.len()),
+        ),
+    ]);
     let yes = |b| if b { "sim" } else { "não" };
     let mut out = format!(
         "PREFERÊNCIAS\n\nIdioma   {}\nTema   {}\nCor de destaque   {} de 4\nTexto maior nos relatórios   {}\nWidget ao abrir   {}\nGrupos de limpeza lembrados   {}\n\nTema e Cor ficam no rodapé do menu. O alto contraste do Windows é seguido automaticamente.\nOcultar módulo alterna a visibilidade. A busca encontra também os módulos ocultos.\n\nMÓDULOS\n",

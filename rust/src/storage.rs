@@ -393,6 +393,11 @@ pub fn search(path: &Path, query: &str) -> String {
             ));
         }
     }
+    crate::facts::stage([
+        ("Resultados", found.to_string()),
+        ("Entradas", seen.to_string()),
+        ("Ignoradas", skipped.to_string()),
+    ]);
     format!("{found} resultado(s) • {seen} entradas • {skipped} ignoradas\r\n{status}{HELP}\r\n\r\n{text}")
 }
 
@@ -1188,6 +1193,11 @@ pub fn explore(path: &Path) -> String {
     if s.errors > 0 {
         text.push_str("Análise parcial. O total inclui somente arquivos acessíveis.\n");
     }
+    crate::facts::stage([
+        ("Tamanho lógico", size(total)),
+        ("Arquivos", s.files.to_string()),
+        ("Inacessíveis", s.errors.to_string()),
+    ]);
     let review = s.age.summary(&s.sizes, s.errors > 0);
     let mut folders: Vec<_> = s.sizes.into_iter().collect();
     folders.sort_unstable_by_key(|x| Reverse(x.1));
@@ -1243,6 +1253,14 @@ pub fn compare(path: &Path, other: &Path) -> String {
     if cancelled() {
         return STOP.into();
     }
+    let comparison = [
+        ("Pasta A", size(left.sizes.values().sum())),
+        ("Pasta B", size(right.sizes.values().sum())),
+        (
+            "Diferença",
+            delta(left.sizes.values().sum(), right.sizes.values().sum()),
+        ),
+    ];
     let mut text = String::from("COMPARAÇÃO • tamanho lógico dos arquivos acessíveis\r\n");
     for (label, p, s) in [("A", &a, &left), ("B", &b, &right)] {
         let capacity = free_space(p)
@@ -1293,6 +1311,7 @@ pub fn compare(path: &Path, other: &Path) -> String {
         }
     }
     text.push_str("\r\nEsta comparação usa só tamanhos. Arquivos alterados com o mesmo tamanho não aparecem. Use Integridade para conferir o conteúdo.\r\n");
+    crate::facts::stage(comparison);
     text
 }
 
@@ -1320,6 +1339,11 @@ pub fn report(path: &Path, history: &Path) -> String {
         return "Análise cancelada. Histórico preservado.".into();
     }
     let mut text = format!("{}\n{} em {} arquivos (tamanho lógico)\n{} inacessíveis • {} links ou pontos de nova análise ignorados\n",root.display(),size(s.sizes.values().sum()),s.files,s.errors,s.links);
+    crate::facts::stage([
+        ("Tamanho lógico", size(s.sizes.values().sum())),
+        ("Arquivos", s.files.to_string()),
+        ("Inacessíveis", s.errors.to_string()),
+    ]);
     if let Err(e) = monitor(&root, &history, &s, &mut text) {
         text.push_str(&format!("Histórico não salvo: {e}\n"));
     } else if let Err(e) = growth::section(&root, &history, &s, previous, started, &mut text) {

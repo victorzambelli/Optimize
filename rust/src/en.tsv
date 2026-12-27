@@ -1467,3 +1467,102 @@ PASTAS GRANDES E PARADAS EM TEMPORÁRIOS	LARGE IDLE TEMPORARY FOLDERS
 O Optimize não apaga estas pastas. Confira o conteúdo em Explorar pasta antes de decidir.	Optimize does not delete these folders. Check the content in Explore folder before deciding.
 sem arquivos novos há	no new files for
 só para revisão	for review only
+COMPUTADOR	COMPUTER
+ARQUIVOS E ESPAÇO	FILES AND STORAGE
+SEGURANÇA E AJUSTES	SECURITY AND SETTINGS
+Grupo	Group
+Tamanho	Size
+Itens	Items
+Observação	Note
+As abas do navegador podem não voltar ao reabrir os aplicativos.	Browser tabs may not be restored when applications reopen.
+Relatório	Report
+Usado	Used
+Caminho de destino	Destination path
+Nome ou extensão	Name or extension
+Localizar no relatório	Find in report
+Arquivo local	Local file
+Pasta local	Local folder
+Amostras	Samples
+Cole o caminho original do arquivo isolado. A restauração exige que o nome esteja livre.	Enter the original path of the isolated file. The original name must be available to restore it.
+Módulos visíveis	Visible modules
+Claro	Light
+Escuro	Dark
+Maior uso de RAM	Highest RAM use
+Maior uso de CPU	Highest CPU use
+Temperaturas	Temperatures
+Acima de 90 °C	Above 90 °C
+Inacessíveis	Inaccessible
+Entradas	Entries
+Ignoradas	Skipped
+Pasta A	Folder A
+Pasta B	Folder B
+Diferença	Difference
+Cópias confirmadas	Confirmed copies
+Espaço em cópias	Copy size
+Portas UDP	UDP ports
+Latência	Latency
+Prévia expirada. Analise novamente.	Preview expired. Analyze again.
+A prévia vale por 10 minutos.	The preview is valid for 10 minutes.
+Conferir seleção	Review selection
+Discos físicos	Physical drives
+Com diagnóstico	With health data
+Alertas de saúde	Health alerts
+Build do Windows	Windows build
+Núcleos físicos	Physical cores
+GPUs detectadas	GPUs detected
+Sinais de reinício	Restart signals
+Eventos de atualização	Update events
+Pontos listados	Restore points listed
+Serviços visíveis	Visible services
+Tarefas visíveis	Visible tasks
+Linhas exibidas	Rows shown
+Espaço medido	Measured space
+Grupos listados	Groups listed
+Arquivos encontrados	Files found
+Candidatos ao lote	Batch candidates
+Espaço mapeado	Mapped space
+Blocos na raiz	Top-level tiles
+Ignorados	Skipped
+Cópia	Copy
+Verificação	Verification
+Byte a byte	Byte by byte
+Original	Original
+Preservado	Preserved
+Itens exibidos	Items shown
+Identidade confirmada	Identity verified
+Tamanho confirmado	Verified size
+Arquivo verificado	Verified file
+Validade inicial	Initial validity
+Operação	Operation
+Arquivo isolado	Quarantined file
+Local	Location
+Espaço liberado	Space freed
+Concluída	Completed
+Pasta original	Original folder
+Substituições	Replacements
+Arquivo de cache	Cache file
+Revisar resultado	Review result
+Desbloquear	Unlock
+Confirmar isolamento	Confirm isolation
+Caminho original	Original path
+Confirmar retorno	Confirm restore
+Escolher origem	Choose source
+Salvar nova cópia	Save new copy
+Arquivo…	File…
+Escolha um arquivo local	Choose a local file
+Novo arquivo • A cópia herdará as permissões do destino	New file • The copy will inherit permissions from the destination
+Caminho alterado. Revise o arquivo antes de continuar.	Path changed. Review the file before proceeding.
+Detalhes do computador	Computer details
+Detalhes da análise	Scan details
+Orientações e resultado	Instructions and result
+Itens em quarentena	Quarantined items
+Configuração atual	Current settings
+Relatório detalhado	Detailed report
+Em andamento	In progress
+Mostrar resumo	Show summary
+Ampliar relatório	Expand report
+Espaço ocupado	Used space
+GiB livres	GiB free
+Itens removidos	Items removed
+Espaço dos removidos	Removed file space
+Ative Ao vivo para acompanhar	Turn on Live to track changes

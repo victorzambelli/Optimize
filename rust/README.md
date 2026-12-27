@@ -1,12 +1,12 @@
-# Optimize 4.0 Alpha 51 • Windows x64
+# Optimize 4.0.0 • Windows x64
 
-Protótipo Rust em paralelo à versão 3.1. O executável portátil é Optimize-4-alpha51.exe. Não exige serviço, conta ou instalação de driver. Não transmite dados. Alguns diagnósticos abrem o Windows PowerShell sem janela e sem perfil, com consultas locais fixas. As métricas do processo principal não incluem esses processos filhos.
+O executável portátil Optimize.exe usa a interface nativa do Windows. Não exige serviço, conta ou instalação de driver. Não transmite dados. Alguns diagnósticos abrem o Windows PowerShell sem janela e sem perfil, com consultas locais fixas. As métricas do processo principal não incluem esses processos filhos.
 
 ## Validação portátil
 
-Consulte LONGRUN.md para testar a continuidade entre processos. A projeção recomeça após lacunas maiores que três horas. Esta pré-candidata não substitui o C# 3.1.
+Consulte LONGRUN.md para testar a continuidade entre processos. A projeção recomeça após lacunas maiores que três horas.
 
-## Limpeza desde a Alpha 25
+## Limpeza e quarentena
 
 Consulte PARIDADE.md antes de comparar com a versão C#. O Opera GX aceita isolamento reversível nos dois caminhos locais Cache/Cache_Data, na raiz e em Default. O cofre identifica cada perfil separadamente. A exclusão permanente do Opera GX está bloqueada. A quarentena não libera espaço. As demais novas categorias são apenas para revisão.
 

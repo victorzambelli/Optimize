@@ -467,7 +467,7 @@ impl Table {
         Err("Tabela em alteração. Atualize para tentar novamente.".into())
     }
 
-    fn display(self, out: &mut String, buf: &[u32]) {
+    fn display(self, out: &mut String, buf: &[u32]) -> Option<usize> {
         // SAFETY: the header is one DWORD. These four repr(C) rows contain
         // only DWORD and byte fields, with no invalid bit patterns.
         macro_rules! rows {
@@ -475,7 +475,7 @@ impl Table {
                 let count = buf[0] as usize;
                 if count > std::mem::size_of_val(&buf[1..]) / size_of::<$ty>() {
                     out.push_str("Tabela incompleta.\n");
-                    return;
+                    return None;
                 }
                 let entries =
                     unsafe { std::slice::from_raw_parts(buf[1..].as_ptr().cast::<$ty>(), count) };
@@ -486,6 +486,7 @@ impl Table {
                 if count > 500 {
                     out.push_str("    Exibindo os primeiros 500.\n");
                 }
+                Some(count)
             }};
         }
         match self {
@@ -573,6 +574,7 @@ pub fn report() -> String {
     if let Err(code) = traffic(&mut out) {
         let _ = writeln!(out, "Adaptadores indisponíveis (Windows {code})");
     }
+    let mut counts = [None; 4];
     for (table, title) in [
         (Table::Tcp4, "TCP IPv4"),
         (Table::Tcp6, "TCP IPv6"),
@@ -581,12 +583,21 @@ pub fn report() -> String {
     ] {
         let _ = write!(out, "\n{title}   ·   ");
         match table.read() {
-            Ok(buf) => table.display(&mut out, &buf),
+            Ok(buf) => counts[table as usize] = table.display(&mut out, &buf),
             Err(error) => {
                 let _ = writeln!(out, "{error}");
             }
         }
     }
+    let count = |v: Option<usize>| v.map_or_else(|| "—".into(), |n| n.to_string());
+    crate::facts::stage([
+        ("TCP IPv4", count(counts[0])),
+        ("TCP IPv6", count(counts[1])),
+        (
+            "Portas UDP",
+            count(counts[2].zip(counts[3]).map(|(a, b)| a + b)),
+        ),
+    ]);
     out
 }
 

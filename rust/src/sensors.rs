@@ -244,6 +244,18 @@ fn render_session(raw: &str, session: &mut Session) -> String {
             sensors.push((source, title, name, format!("{alert}{v:.2} {unit}{stats}")));
         }
     }
+    crate::facts::stage([
+        ("Sensores", sensors.len().to_string()),
+        ("Temperaturas", seen.len().to_string()),
+        (
+            "Acima de 90 °C",
+            if seen.is_empty() {
+                "—".into()
+            } else {
+                hot.len().to_string()
+            },
+        ),
+    ]);
     let mut out = String::from("Estatísticas da sessão • Somente amostras coletadas\n");
     for (key, stat) in session.iter_mut() {
         if !seen.contains(key) {

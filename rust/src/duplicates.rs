@@ -242,6 +242,11 @@ pub fn report(path: &Path) -> String {
     let extra = |(len, g): &(u64, Vec<PathBuf>)| len * (g.len() as u64 - 1);
     groups.sort_by_key(|g| std::cmp::Reverse(extra(g)));
     let total = size(groups.iter().map(extra).sum());
+    crate::facts::stage([
+        ("Cópias confirmadas", copies.to_string()),
+        ("Espaço em cópias", total.clone()),
+        ("Grupos", groups.len().to_string()),
+    ]);
     let mut output = String::new();
     for g in &mut groups {
         let repeated = size(extra(g));

@@ -43,6 +43,9 @@ const DISK: &str = r#"
 try {
     $disks = @(Get-PhysicalDisk)
     if (!$disks.Count) { throw 'empty' }
+    $diskCount = $disks.Count
+    $diskAlerts = @($disks | Where-Object { $_.HealthStatus -in 'Warning','Unhealthy' }).Count
+    $diskKnown = @($disks | Where-Object { $_.HealthStatus -in 'Healthy','Warning','Unhealthy' }).Count
     foreach ($d in $disks) {
         ''
         line "Disco $($d.DeviceId)" $d.FriendlyName
@@ -84,16 +87,19 @@ try {
     }
 } catch { 'Previsão indisponível. O driver ou as permissões podem limitar a leitura.' }
 'Valores ausentes ou zerados podem indicar sensores sem suporte.'
+"OPT4|$diskCount|$diskKnown|$diskAlerts"
 "#;
 
 const SYSTEM: &str = r#"
 'SISTEMA'
 try {
     $os = Get-CimInstance Win32_OperatingSystem
+    $build = $os.BuildNumber
     line 'Windows' "$($os.Caption) • $($os.OSArchitecture) • build $($os.BuildNumber)"
 } catch {
     try {
         $os = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+        $build = $os.CurrentBuild
         line 'Windows' "$($os.EditionID) • $($os.DisplayVersion) • build $($os.CurrentBuild).$($os.UBR)"
     } catch { 'Versão do Windows indisponível.' }
 }
@@ -105,6 +111,7 @@ function brief($v) {
 try {
     $chips = @(Get-CimInstance Win32_Processor -Property Name,NumberOfCores,NumberOfLogicalProcessors -OperationTimeoutSec 2 | Select-Object -First 4)
     if (!$chips.Count) { throw 'empty' }
+    $cores = ($chips | Measure-Object NumberOfCores -Sum).Sum
     foreach ($chip in $chips) {
         line 'Processador' (brief $chip.Name)
         line 'Núcleos físicos / lógicos' "$($chip.NumberOfCores) / $($chip.NumberOfLogicalProcessors)"
@@ -127,6 +134,7 @@ try {
 try {
     $cards = @(Get-CimInstance Win32_VideoController -Property Name,DriverVersion,DriverDate,CurrentHorizontalResolution,CurrentVerticalResolution,CurrentRefreshRate -OperationTimeoutSec 2 | Select-Object -First 8)
     if (!$cards.Count) { throw 'empty' }
+    $gpus = $cards.Count
     foreach ($card in $cards) {
         line 'GPU' (brief $card.Name)
         line 'Driver' "$($card.DriverVersion) $($card.DriverDate)"
@@ -178,6 +186,7 @@ $apps = @(Get-ItemProperty -Path $paths -ErrorAction SilentlyContinue |
 if (!$apps.Count) { 'Nenhum programa visível nesta consulta.' }
 $apps | Select-Object -First 250 | ForEach-Object { line '•' (brief "$($_.DisplayName) $($_.DisplayVersion)") }
 if ($apps.Count -gt 250) { "Exibindo 250 de $($apps.Count)." }
+"OPT4|$build|$cores|$gpus"
 "#;
 
 const MAINTENANCE: &str = r#"
@@ -189,13 +198,16 @@ foreach ($name in 'wuauserv','BITS','TrustedInstaller') {
     } catch { line $name $null }
 }
 'Serviços sob demanda podem ficar parados normalmente.'
+$signals = 0
+$checks = 0
 foreach ($marker in @(
     @('Componentes','HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending'),
     @('Windows Update','HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired')
 )) {
     try {
-        if (Test-Path -LiteralPath $marker[1]) { line $marker[0] 'reinicialização pendente' }
+        if (Test-Path -LiteralPath $marker[1]) { $signals += 1; line $marker[0] 'reinicialização pendente' }
         else { line $marker[0] 'sem sinal de reinicialização pendente' }
+        $checks += 1
     } catch { line $marker[0] $null }
 }
 ''
@@ -207,12 +219,13 @@ try {
 function events($filter,$updates=$false) {
     try {
         $records = @(Get-WinEvent -FilterHashtable $filter -MaxEvents 12 -ErrorAction Stop)
+        if ($updates) { $script:eventsCount = $records.Count }
         if ($updates -and $records.Count) { "OPT-WU|" + ($records.Id -join ',') }
         foreach ($record in $records) {
             line ($record.TimeCreated.ToString('dd/MM HH:mm')) "$($record.ProviderName) • ID $($record.Id)"
         }
     } catch {
-        if ($_.FullyQualifiedErrorId -like 'NoMatchingEventsFound*') { 'Nenhuma ocorrência encontrada.' }
+        if ($_.FullyQualifiedErrorId -like 'NoMatchingEventsFound*') { if ($updates) { $script:eventsCount = 0 }; 'Nenhuma ocorrência encontrada.' }
         else { 'Não foi possível consultar o registro de eventos.' }
     }
 }
@@ -265,6 +278,7 @@ try {
 try {
     $points = @(Get-CimInstance -Namespace root\default -ClassName SystemRestore -OperationTimeoutSec 3 |
         Sort-Object SequenceNumber -Descending | Select-Object -First 5)
+    $pointCount = $points.Count
     if (!$points.Count) { 'Nenhum ponto retornado pelo Windows.' }
     foreach ($point in $points) { line "Ponto $($point.SequenceNumber)" $point.CreationTime }
 } catch {
@@ -296,6 +310,8 @@ try {
     if (!$found) { throw 'unknown' }
     'A política não confirma suporte físico da unidade.'
 } catch { 'Política de TRIM indisponível.' }
+if ($checks -ne 2) { $signals = $null }
+"OPT4|$signals|$eventsCount|$pointCount"
 exit 0
 "#;
 
@@ -349,14 +365,66 @@ pub(crate) fn query(script: &'static str) -> String {
     run(script, Duration::from_secs(20)).unwrap_or_else(String::from)
 }
 
+// A fixed three-column machine record follows the human report. Never derive
+// card values from translated prose, device names or service names.
+fn split_record(raw: &str) -> Option<(&str, [String; 3])> {
+    let (body, fields) = raw.trim_end_matches(['\r', '\n']).rsplit_once("\nOPT4|")?;
+    let parts: [&str; 3] = fields.split('|').collect::<Vec<_>>().try_into().ok()?;
+    if parts
+        .iter()
+        .any(|s| s.len() > 10 || !s.bytes().all(|c| c.is_ascii_digit()))
+    {
+        return None;
+    }
+    Some((
+        body.trim_end_matches('\r'),
+        parts.map(|v| if v.is_empty() { "—".into() } else { v.into() }),
+    ))
+}
+pub(crate) fn measured(script: &'static str, names: [&'static str; 3]) -> String {
+    let raw = query(script);
+    let (body, values) =
+        split_record(&raw).unwrap_or_else(|| (&raw, std::array::from_fn(|_| "—".into())));
+    crate::facts::stage(std::array::from_fn(|i| (names[i], values[i].clone())));
+    body.into()
+}
+
+#[test]
+fn metrics_require_a_final_machine_record() {
+    assert_eq!(
+        split_record("OK\r\nOPT4|0||3\r\n"),
+        Some(("OK", ["0".into(), "—".into(), "3".into()]))
+    );
+    for bad in [
+        "OPT4|1|2|3",
+        "OK\nOPT4|1|x|3",
+        "OK\nOPT4|1|2|3\nout",
+        "OK\nOPT4|4|5",
+    ] {
+        assert!(split_record(bad).is_none());
+    }
+}
 pub fn disk() -> String {
-    query(DISK)
+    measured(
+        DISK,
+        ["Discos físicos", "Com diagnóstico", "Alertas de saúde"],
+    )
 }
 pub fn system() -> String {
-    query(SYSTEM)
+    measured(
+        SYSTEM,
+        ["Build do Windows", "Núcleos físicos", "GPUs detectadas"],
+    )
 }
 pub fn maintenance() -> String {
-    let mut raw = query(MAINTENANCE);
+    let mut raw = measured(
+        MAINTENANCE,
+        [
+            "Sinais de reinício",
+            "Eventos de atualização",
+            "Pontos listados",
+        ],
+    );
     let plan = crate::power::active_name().map_or_else(
         || "Plano ativo indisponível.".into(),
         |n| format!("Plano ativo   {n}"),

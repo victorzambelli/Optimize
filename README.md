@@ -1,13 +1,32 @@
-# Optimize
+# Optimize 4.0.0
 
-Ferramenta de limpeza e otimização para Windows 10/11. É a versão com interface do antigo `optimize.bat`.
+Aplicativo portátil de diagnóstico, monitoramento e limpeza para Windows x64, escrito em Rust.
 
 ## Download
-Baixe o `Optimize.exe` em **[Releases](../../releases/latest)** e abra. Não precisa instalar nada.
 
-> O Windows pode mostrar o aviso "O Windows protegeu o computador" (SmartScreen), porque o exe não é assinado. Clique em **Mais informações → Executar assim mesmo**.
+Abra [Releases](https://github.com/victorzambelli/Optimize/releases) e procure **Optimize 4.0.0**. Extraia o ZIP em uma pasta própria, leia o arquivo LEIA-ME.txt e abra o Optimize.exe como usuário comum. Confira o número 4.0.0 na janela. O executável não é assinado.
 
-## O que faz
+## Primeiros passos
+
+- **Visão geral** mostra CPU, memória e armazenamento. Ative Ao vivo para acompanhar até 60 amostras.
+- **Ctrl+K** pesquisa módulos, inclusive os ocultos. **Ctrl+T** alterna entre claro e escuro.
+- **Ampliar relatório** dá mais espaço ao texto. CSV e JSON exportam as linhas visíveis do relatório.
+- **Limpeza** começa pela análise. Marque os grupos que deseja limpar e confira a seleção antes de desbloquear. A prévia expira em dez minutos.
+- **Preferências** permite trocar entre português e inglês, aumentar o texto e escolher os módulos visíveis.
+
+A remoção de arquivos é definitiva. Antes de fechar aplicativos, salve o trabalho aberto. As abas do navegador podem não voltar. A quarentena move os itens e não libera espaço. A migração de caches permanece disponível apenas para simulação.
+
+## Compilação da versão 4.0
+
+Com a ferramenta Rust para Windows x64, entre em [rust](rust/) e execute `cargo build --release --locked`. Consulte o [guia da interface](rust/README.md) e as [notas da versão](rust/RELEASE-4.0.0.md).
+
+---
+
+## Versão anterior em C# (3.1)
+
+O código da interface anterior permanece em `Source/`. A [versão 3.1](https://github.com/victorzambelli/Optimize/releases/tag/v3.1.0) continua disponível para download. As instruções a seguir dizem respeito apenas à 3.1.
+
+### O que faz
 **★ Limpeza Completa** (pede administrador só quando você inicia):
 - Temporários (%TEMP% e Windows\Temp)
 - Cache dos navegadores: Chrome, Edge, Brave, Opera e Opera GX (cookies, logins e abas ficam)
@@ -24,12 +43,12 @@ Baixe o `Optimize.exe` em **[Releases](../../releases/latest)** e abra. Não pre
 
 **Analisar limpeza:** modo cuidadoso, com prévia arquivo por arquivo.
 
-## Segurança
+### Segurança
 - Só apaga dentro de pastas de cache, temp e log conhecidas. Nunca na raiz do disco, no Windows, no seu perfil ou em Program Files.
 - Nunca segue atalhos de pasta (junctions). Arquivos em uso são pulados.
 - Antes de começar, ele mostra o que vai fazer e quais apps vai fechar.
 
-## Compilar
+### Compilar
 Requer o .NET 10 SDK.
 ```
 dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish

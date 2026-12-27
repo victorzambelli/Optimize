@@ -208,7 +208,7 @@ impl Map {
     }
     unsafe fn draw(&mut self, dc: HDC, r: RECT) {
         let (bg, ink) = (navigation::bg(), navigation::ink());
-        let (light, contrast) = (navigation::light(), navigation::contrast());
+        let contrast = navigation::contrast();
         fill(dc, &r, bg);
         SetBkMode(dc, TRANSPARENT as i32);
         let face = crate::font(14, false);
@@ -278,28 +278,32 @@ impl Map {
             if tile.right <= tile.left || tile.bottom <= tile.top {
                 continue;
             }
-            let c = if light {
-                [
-                    0xe8e0bf, 0xf2d8c5, 0xf0d0dd, 0xcfe6cf, 0xd0ead9, 0xd8d0f2, 0xf0d4d0,
-                ]
+            let shade = if index % 2 == 0 {
+                accent
             } else {
-                [
-                    0x68541c, 0x775430, 0x814955, 0x525e20, 0x506e30, 0x584775, 0x764835,
-                ]
+                navigation::alt()
             };
+            let c =
+                crate::surface::mix(navigation::card(), shade, 12 + ((index / 2) % 4) as u32 * 5);
             let focus = self.focus == Some(i);
             let color = match (focus, contrast) {
                 (true, _) => accent,
                 (_, true) => bg,
-                _ => c[index % c.len()],
+                _ => c,
             };
-            fill(dc, &tile, color);
+            crate::surface::box_at(dc, tile, color, color, 4);
             if contrast {
                 SetDCBrushColor(dc, ink);
                 FrameRect(dc, &tile, GetStockObject(DC_BRUSH));
             }
             let f = &self.arena[i];
-            let fg = if focus { bg } else { ink };
+            let fg = if focus && contrast {
+                GetSysColor(COLOR_HIGHLIGHTTEXT)
+            } else if focus {
+                bg
+            } else {
+                ink
+            };
             if tile.right - tile.left > 50 && tile.bottom - tile.top > 20 {
                 tile.left += 7;
                 tile.right -= 5;
@@ -348,6 +352,22 @@ unsafe extern "system" fn window(h: HWND, msg: u32, a: usize, b: isize) -> isize
                 .iter()
                 .find(|(_, r)| x >= r.left && x < r.right && y >= r.top && y < r.bottom)
                 .map(|&(i, _)| i);
+            if msg == WM_KEYDOWN && matches!(a, 0x25..=0x28 | 9) {
+                if !map.tiles.is_empty() {
+                    let n = map.tiles.len();
+                    let at = map.tiles.iter().position(|(id, _)| Some(*id) == map.focus);
+                    let next = if matches!(a, 0x25 | 0x26) {
+                        (at.unwrap_or(0) + n - 1) % n
+                    } else {
+                        at.map_or(0, |i| (i + 1) % n)
+                    };
+                    map.focus = Some(map.tiles[next].0);
+                    InvalidateRect(h, null_mut(), 0);
+                }
+                return 0;
+            }
+            let keyboard = msg == WM_KEYDOWN && matches!(a, 13 | 32);
+            let hovered = if keyboard { map.focus } else { hovered };
             if msg == WM_RBUTTONDOWN
                 || (msg == WM_KEYDOWN && a == 8)
                 || (msg == WM_LBUTTONDOWN && y < 34)
@@ -355,7 +375,7 @@ unsafe extern "system" fn window(h: HWND, msg: u32, a: usize, b: isize) -> isize
                 if map.trail.len() > 1 {
                     map.trail.pop();
                 }
-            } else if msg == WM_LBUTTONDOWN {
+            } else if msg == WM_LBUTTONDOWN || keyboard {
                 if let Some(i) = hovered {
                     if !map.arena[i].children.is_empty() {
                         map.trail.push(i)
@@ -471,6 +491,11 @@ pub fn show(path: &Path) -> String {
         Err(e) => return e,
     };
     let status = map.status();
+    crate::facts::stage([
+        ("Espaço mapeado", size(map.arena[0].bytes)),
+        ("Blocos na raiz", map.arena[0].children.len().to_string()),
+        ("Ignorados", map.skipped.to_string()),
+    ]);
     let (ready, opened) = channel();
     std::thread::spawn(move || unsafe { serve(map, ready) });
     match opened.recv() {

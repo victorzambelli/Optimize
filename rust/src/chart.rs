@@ -1,96 +1,314 @@
+//! Latest measurements and the same 60-sample history used by the overview.
 use super::*;
+use navigation::{accent, alt, bg, card, ink};
 use std::collections::VecDeque;
-static SAMPLES: Mutex<VecDeque<[Option<f64>; 2]>> = Mutex::new(VecDeque::new());
-pub fn sample(cpu: Option<f64>, ram: Option<f64>) {
-    let mut values = SAMPLES.lock().unwrap();
-    if values.len() >= 60 {
-        values.pop_front();
+use surface::{box_at, edge, fill, glyph, muted, px, rect, text, units};
+
+pub struct Volume {
+    pub letter: char,
+    pub free: f64,
+    pub total: f64,
+}
+#[derive(Default)]
+struct Dashboard {
+    history: VecDeque<[Option<f64>; 2]>,
+    cpu: Option<String>,
+    ram: Option<(f64, f64)>,
+    disk: Vec<Volume>,
+}
+static DATA: Mutex<Dashboard> = Mutex::new(Dashboard {
+    history: VecDeque::new(),
+    cpu: None,
+    ram: None,
+    disk: Vec::new(),
+});
+impl Dashboard {
+    fn record(&mut self, values: [Option<f64>; 2]) {
+        if self.history.len() >= 60 {
+            self.history.pop_front();
+        }
+        self.history.push_back(values);
     }
-    values.push_back([cpu, ram]);
+    fn summary(&self, i: usize) -> String {
+        let vals = self.history.iter().filter_map(|v| v[i]);
+        let n = vals.clone().count();
+        if n == 0 {
+            return "—".into();
+        }
+        let lo = vals.clone().fold(100., f64::min);
+        let hi = vals.clone().fold(0., f64::max);
+        let mean = vals.sum::<f64>() / n as f64;
+        format!("Mín {lo:.0}%    Média {mean:.0}%    Máx {hi:.0}%")
+    }
 }
-unsafe fn fill(dc: HDC, x: i32, y: i32, r: i32, b: i32, color: u32) {
-    SetDCBrushColor(dc, color);
-    FillRect(
-        dc,
-        &RECT {
-            left: x,
-            top: y,
-            right: r,
-            bottom: b,
-        },
-        GetStockObject(DC_BRUSH),
-    );
+pub fn sample(
+    values: [Option<f64>; 2],
+    cpu: Option<String>,
+    ram: Option<(f64, f64)>,
+    disk: Vec<Volume>,
+) {
+    let mut d = DATA.lock().unwrap();
+    d.record(values);
+    d.cpu = cpu;
+    d.ram = ram;
+    d.disk = disk;
 }
-unsafe fn label(dc: HDC, x: i32, y: i32, s: &str, size: i32, color: u32) {
-    let f = font(size, true);
-    let prev = SelectObject(dc, f);
-    SetTextColor(dc, color);
-    let t = w(s);
-    TextOutW(dc, x, y, t.as_ptr(), t.len() as i32 - 1);
-    SelectObject(dc, prev);
-    DeleteObject(f);
+pub fn reset() {
+    *DATA.lock().unwrap() = Dashboard::default()
+}
+unsafe fn graph(dc: HDC, d: &Dashboard, i: usize, r: RECT, color: u32) {
+    let (x, y, w, h) = (r.left, r.top, r.right - r.left, r.bottom - r.top);
+    for step in 0..=2 {
+        if step == 1 && d.history.len() == 1 {
+            continue;
+        }
+        let pos = y + step * h / 2;
+        fill(dc, rect(x, pos, x + w, pos + 1), edge());
+    }
+    if d.history.len() == 1 && h >= px(25) {
+        text(
+            dc,
+            rect(x, y, x + w - px(8), y + h),
+            &i18n::tr("Ative Ao vivo para acompanhar"),
+            13,
+            false,
+            muted(),
+            DT_CENTER,
+        );
+    }
+    let pen = CreatePen(PS_SOLID, px(2), color);
+    let old = SelectObject(dc, pen);
+    let mut last = false;
+    for (n, row) in d.history.iter().rev().enumerate() {
+        let Some(v) = row[i] else {
+            last = false;
+            continue;
+        };
+        let a = x + w - (n as i32 * w / 59);
+        let b = y + h - (v.clamp(0., 100.) * h as f64 / 100.) as i32;
+        if last {
+            LineTo(dc, a, b);
+        } else {
+            MoveToEx(dc, a, b, nil());
+        }
+        if n == 0 || !last {
+            fill(dc, rect(a - px(2), b - px(2), a + px(2), b + px(2)), color);
+        }
+        last = true;
+    }
+    SelectObject(dc, old);
+    DeleteObject(pen);
 }
 pub unsafe fn paint(d: &DRAWITEMSTRUCT) {
     let dc = d.hDC;
-    let width = d.rcItem.right;
-    let history = SAMPLES.lock().unwrap();
-    SetBkMode(dc, TRANSPARENT as i32);
-    fill(dc, 0, 0, width, 120, navigation::bg());
+    let data = DATA.lock().unwrap();
+    let width = units(d.rcItem.right);
+    let height = units(d.rcItem.bottom);
+    let wide = width >= 1110;
+    let col = if wide {
+        (width - 24) / 3
+    } else {
+        (width - 12) / 2
+    };
+    let bottom = if wide { height } else { height - 67 };
+    fill(dc, d.rcItem, bg());
     for i in 0..2 {
-        let left = i as i32 * ((width + 12) / 2);
-        let right = left + (width - 12) / 2;
-        let color = if i == 0 {
-            navigation::accent()
-        } else {
-            navigation::alt()
-        };
-        fill(dc, left, 0, right, 120, navigation::card());
-        label(
+        let left = i as i32 * (col + 12);
+        let area = |l, t, r, b| rect(px(left + l), px(t), px(left + r), px(b));
+        let c = if i == 0 { accent() } else { alt() };
+        box_at(dc, area(0, 0, col, bottom), card(), edge(), 11);
+        glyph(
             dc,
-            left + 16,
-            10,
-            if i == 0 { "CPU" } else { "MEMÓRIA" },
-            14,
-            color,
+            area(13, 9, 34, 33),
+            if i == 0 { 0xe950 } else { 0xeda2 },
+            16,
+            c,
         );
-        let value = history
+        text(
+            dc,
+            area(40, 9, col - 12, 33),
+            &i18n::tr(if i == 0 { "CPU" } else { "Memória" }),
+            15,
+            true,
+            ink(),
+            DT_LEFT,
+        );
+        let value = data
+            .history
             .back()
-            .and_then(|x| x[i])
-            .map_or_else(|| "—".to_owned(), |n| format!("{n:.1}%"));
-        label(dc, left + 14, 32, &value, 29, navigation::ink());
-        let vals: Vec<_> = history.iter().filter_map(|s| s[i]).collect();
-        if !vals.is_empty() {
-            let avg = vals.iter().sum::<f64>() / vals.len() as f64;
-            let lo = vals.iter().copied().fold(100., f64::min);
-            let hi = vals.iter().copied().fold(0., f64::max);
-            label(
+            .and_then(|r| r[i])
+            .map_or_else(|| "—".into(), |v| format!("{v:.1}%"));
+        text(
+            dc,
+            area(14, 33, col - 12, 69),
+            &value,
+            29,
+            true,
+            ink(),
+            DT_LEFT,
+        );
+        let sub = if i == 0 {
+            data.cpu.clone()
+        } else {
+            data.ram.map(|(a, b)| format!("{a:.1} GiB / {b:.1} GiB"))
+        };
+        let tall = bottom >= 161;
+        if tall {
+            text(
                 dc,
-                left + 16,
-                89,
-                &format!("Mín {lo:.0}%     Média {avg:.0}%     Máx {hi:.0}%"),
-                14,
-                navigation::ink(),
+                area(15, 68, col - 14, 88),
+                sub.as_deref().unwrap_or("—"),
+                13,
+                false,
+                muted(),
+                DT_LEFT,
             );
         }
-        let start = left + 122;
-        let step = (right - start - 15) as f64 / 60.;
-        for (n, v) in history.iter().rev().enumerate() {
-            if let Some(num) = v[i] {
-                let x = right - 15 - (step * n as f64) as i32;
-                fill(
-                    dc,
-                    x - (step as i32 - 1).max(2),
-                    73 - (num * 0.57) as i32,
-                    x,
-                    75,
-                    color,
-                );
-            }
+        let top = if tall { 96 } else { 72 };
+        graph(dc, &data, i, area(16, top, col - 17, bottom - 34), c);
+        text(
+            dc,
+            area(15, bottom - 28, col - 10, bottom - 6),
+            &i18n::tr(&data.summary(i)),
+            13,
+            false,
+            muted(),
+            DT_LEFT,
+        );
+    }
+    let (left, top) = if wide {
+        (2 * (col + 12), 0)
+    } else {
+        (0, bottom + 11)
+    };
+    let region = |l, t, r, b| rect(px(left + l), px(top + t), px(left + r), px(top + b));
+    let span = width - left;
+    box_at(dc, region(0, 0, span, height - top), card(), edge(), 11);
+    let cap = if wide {
+        ((height - 44) / 43).clamp(1, 5)
+    } else {
+        (span / 178).clamp(1, 4)
+    };
+    let count = (data.disk.len() as i32).min(cap);
+    let label = i18n::tr("Armazenamento");
+    if wide || count <= 1 {
+        glyph(dc, region(12, 8, 34, 31), 0xeda2, 16, accent());
+        text(
+            dc,
+            region(40, 8, span - 60, 31),
+            &label,
+            15,
+            true,
+            ink(),
+            DT_LEFT,
+        );
+    }
+    if count == 0 {
+        text(
+            dc,
+            region(20, 8, span - 16, 31),
+            "—",
+            16,
+            true,
+            muted(),
+            DT_RIGHT,
+        );
+        return;
+    }
+    let more = data.disk.len() as i32 - count;
+    if more > 0 {
+        text(
+            dc,
+            region(span - 51, 8, span - 12, 31),
+            &format!("+{more}"),
+            13,
+            true,
+            muted(),
+            DT_RIGHT,
+        );
+    }
+    for (i, v) in data.disk.iter().take(count as usize).enumerate() {
+        let i = i as i32;
+        let step = (span - if more > 0 && !wide { 47 } else { 0 }) / count;
+        let l = if wide { 16 } else { step * i + 16 };
+        let r = if wide { span - 16 } else { step * (i + 1) - 16 };
+        let y = if wide {
+            38 + i * ((height - 40) / count).min(74)
+        } else {
+            6
+        };
+        let ratio = (1. - v.free / v.total).clamp(0., 1.);
+        let low = v.free / v.total < 0.10;
+        let color = if low && !navigation::contrast() {
+            surface::tone(0xaaa2ff, 0x4331ad)
+        } else {
+            accent()
+        };
+        let drive = format!("{}:", v.letter);
+        let stats = if count == 1 || wide {
+            format!("{:.1} GiB livres de {:.1} GiB", v.free, v.total)
+        } else {
+            format!("{:.1} GiB livres", v.free)
+        };
+        text(
+            dc,
+            region(l + if count == 1 && !wide { 162 } else { 0 }, y, r, y + 24),
+            &drive,
+            15,
+            true,
+            color,
+            DT_LEFT,
+        );
+        text(
+            dc,
+            region(l + if count == 1 && !wide { 195 } else { 24 }, y, r, y + 24),
+            &i18n::tr(&stats),
+            13,
+            false,
+            ink(),
+            DT_RIGHT,
+        );
+        let track = y + 29;
+        box_at(dc, region(l, track, r, track + 6), edge(), edge(), 3);
+        let used = ((r - l) as f64 * ratio).round() as i32;
+        if used > 0 {
+            box_at(dc, region(l, track, l + used, track + 6), color, color, 3);
         }
-        fill(dc, start, 76, right - 15, 77, 0x534c43);
+        if wide && count == 1 {
+            text(
+                dc,
+                region(l, track + 20, r, track + 62),
+                &format!("{:.1}%", ratio * 100.),
+                29,
+                true,
+                ink(),
+                DT_LEFT,
+            );
+            text(
+                dc,
+                region(l, track + 62, r, track + 84),
+                &i18n::tr(if low {
+                    "Pouco espaço"
+                } else {
+                    "Espaço ocupado"
+                }),
+                14,
+                false,
+                muted(),
+                DT_LEFT,
+            );
+        }
     }
 }
-
-pub fn reset() {
-    SAMPLES.lock().unwrap().clear()
+#[test]
+fn missing_samples_are_not_zero() {
+    let mut d = Dashboard::default();
+    for _ in 0..62 {
+        d.record([Some(25.), None]);
+    }
+    d.record([None, Some(0.)]);
+    assert_eq!(d.history.len(), 60);
+    assert_eq!(d.summary(0), "Mín 25%    Média 25%    Máx 25%");
+    assert_eq!(d.summary(1), "Mín 0%    Média 0%    Máx 0%");
+    assert_eq!(Dashboard::default().summary(1), "—");
 }

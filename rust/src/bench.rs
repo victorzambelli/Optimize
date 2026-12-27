@@ -295,6 +295,14 @@ pub fn report() -> String {
             out.push_str("\n\n");
         }
     }
+    crate::facts::stage([
+        ("CPU", format!("{cpu_rate:.1} M/s")),
+        ("RAM", format!("{copy_rate:.1} MiB/s")),
+        (
+            "Latência",
+            delay.map_or_else(|| "—".into(), |n| format!("{n:.1} µs")),
+        ),
+    ]);
     history.record([Some(cpu_rate), Some(copy_rate), write, read, delay]);
     out.push_str("HISTÓRICO DA SESSÃO   •   Até 10 medições recentes\nCPU (M/s)  |  RAM, gravação e leitura (MiB/s)  |  Latência (µs)\n");
     for (i, row) in history.rows.iter().rev().enumerate() {

@@ -31,9 +31,9 @@ pub fn bg() -> u32 {
         return c;
     }
     if LIGHT.load(Relaxed) {
-        0xf6f4f1
+        0xfcf7f3
     } else {
-        0x201b16
+        0x12100d
     }
 }
 pub fn card() -> u32 {
@@ -43,7 +43,7 @@ pub fn card() -> u32 {
     if LIGHT.load(Relaxed) {
         0xffffff
     } else {
-        0x2c2621
+        0x1d1916
     }
 }
 pub fn ink() -> u32 {
@@ -51,9 +51,9 @@ pub fn ink() -> u32 {
         return c;
     }
     if LIGHT.load(Relaxed) {
-        0x30251a
+        0x2f2011
     } else {
-        0xf6f3ed
+        0xf3f3ed
     }
 }
 pub fn accent() -> u32 {
@@ -62,9 +62,9 @@ pub fn accent() -> u32 {
     }
     let i = COLOR.load(Relaxed) % 4;
     if LIGHT.load(Relaxed) {
-        [0x536c00, 0xad540d, 0x983973, 0x1a4294][i]
+        [0x536c00, 0xdf5819, 0x983973, 0x906218][i]
     } else {
-        [0xbbe47a, 0xffc891, 0xe9aefa, 0x84c3ff][i]
+        [0xbbe47a, 0xffc891, 0xe9aefa, 0xddd080][i]
     }
 }
 pub fn alt() -> u32 {
@@ -72,9 +72,9 @@ pub fn alt() -> u32 {
         return c;
     }
     if LIGHT.load(Relaxed) {
-        0x954630
+        0x7f7700
     } else {
-        0xffbf83
+        0xffb693
     }
 }
 pub unsafe fn theme(h: HWND, toggle: bool) {
@@ -103,9 +103,18 @@ pub unsafe fn restore(h: HWND) {
         0,
     );
     CONTRAST.store(ok != 0 && info.dwFlags & HCF_HIGHCONTRASTON != 0, Relaxed);
+    surface::settings();
     repaint(h);
 }
 unsafe fn repaint(h: HWND) {
+    let theme = w(if light() || contrast() {
+        ""
+    } else {
+        "DarkMode_Explorer"
+    });
+    for id in [12, 85] {
+        SetWindowTheme(GetDlgItem(h, id), theme.as_ptr(), nil());
+    }
     cleanui::colors(h);
     caption(h);
     treemap::refresh();
@@ -166,37 +175,60 @@ pub unsafe fn arrange(h: HWND) {
     let hidden = prefs::get().hidden;
     // A search always reaches every module, hidden or not.
     let shown = |i: usize| matches_query(i, &q) && (!q.trim().is_empty() || !hidden.contains(&i));
-    let rows = ORDER.iter().filter(|i| shown(**i)).count().max(1) as i32;
-    let step = ((area.bottom - 138) / rows).clamp(20, 36);
-    let mut row = 0;
-    for i in ORDER {
-        let c = GetDlgItem(h, 101 + i as i32);
-        if shown(i) {
-            let gap = if q.trim().is_empty() {
-                if row >= 18 {
-                    12
-                } else if row >= 9 {
-                    6
-                } else {
-                    0
-                }
-            } else {
-                0
-            };
-            MoveWindow(c, 18, 88 + step * row + gap, 195, step - 1, 1);
-            ShowWindow(c, SW_SHOWNA);
-            row += 1;
-        } else {
-            ShowWindow(c, SW_HIDE);
+    use surface::{place, units};
+    let width = workspace::rail(units(area.right));
+    let bottom = units(area.bottom);
+    let mut groups = [false; 3];
+    let mut rows = 0;
+    for (pos, id) in ORDER.iter().enumerate() {
+        if shown(*id) {
+            groups[(pos / 9).min(2)] = true;
+            rows += 1;
         }
     }
-    ShowWindow(
-        GetDlgItem(h, 73),
-        if row == 0 { SW_SHOWNA } else { SW_HIDE },
-    );
-    for (id, x, width) in [(71, 18, 96), (72, 119, 94)] {
-        MoveWindow(GetDlgItem(h, id), x, area.bottom - 34, width, 27, 1);
+    let count = groups.iter().filter(|g| **g).count() as i32;
+    let room = bottom - 91 - 44;
+    let heading = if room > rows * 23 + count * 24 {
+        24
+    } else {
+        18
+    };
+    let space = (room - count * heading).min(rows * 36);
+    let mut row = 0;
+    let mut y = 91;
+    for (i, on) in groups.iter().enumerate() {
+        if !on {
+            ShowWindow(GetDlgItem(h, 97 + i as i32), SW_HIDE);
+        }
     }
+    for (pos, i) in ORDER.into_iter().enumerate() {
+        let id = 101 + i as i32;
+        let group = (pos / 9).min(2);
+        if !shown(i) {
+            ShowWindow(GetDlgItem(h, id), SW_HIDE);
+            continue;
+        }
+        if groups[group] {
+            place(h, 97 + group as i32, 18, y + 1, width - 26, heading - 1);
+            y += heading;
+            groups[group] = false;
+        }
+        let height = (row + 1) * space / rows - row * space / rows;
+        place(h, id, 9, y, width - 18, height);
+        y += height;
+        row += 1;
+    }
+    if row == 0 {
+        place(h, 73, 18, 108, width - 24, 26);
+    } else {
+        ShowWindow(GetDlgItem(h, 73), SW_HIDE);
+    }
+    place(h, 9, 45, 9, 95, 33);
+    place(h, 13, 145, 16, width - 146, 22);
+    place(h, 70, 18, 57, width - 36, 19);
+    place(h, 71, 10, bottom - 38, width / 2 - 13, 30);
+    place(h, 72, width / 2 + 3, bottom - 38, width / 2 - 13, 30);
+    InvalidateRect(h, nil(), 1);
 }
 #[link(name = "user32")]
 extern "system" {
@@ -223,6 +255,9 @@ pub unsafe fn shortcut(h: HWND, msg: &MSG) -> bool {
         return false;
     }
     match msg.wParam {
+        0x54 => {
+            SendMessageW(h, WM_COMMAND, 71, 0);
+        }
         0x4b => {
             let field = GetDlgItem(h, 70);
             SetFocus(field);
@@ -231,7 +266,7 @@ pub unsafe fn shortcut(h: HWND, msg: &MSG) -> bool {
         0x31..=0x39 => {
             let i = ORDER[msg.wParam - 0x31];
             set(h, 70, "");
-            start(h, i);
+            workspace::select(h, i);
         }
         _ => return false,
     }

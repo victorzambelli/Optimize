@@ -396,6 +396,17 @@ fn preview_windows(windows: Option<std::ffi::OsString>) -> String {
         p.scan("CUDA", roam.join("NVIDIA/ComputeCache"), Policy::Shader);
     }
     let mut rows: Vec<_> = p.rows.into_iter().collect();
+    crate::facts::stage([
+        (
+            "Tamanho lógico",
+            crate::facts::size(rows.iter().map(|(_, v)| v.bytes).sum()),
+        ),
+        (
+            "Arquivos encontrados",
+            rows.iter().map(|(_, v)| v.files).sum::<u64>().to_string(),
+        ),
+        ("Candidatos ao lote", p.candidates.len().to_string()),
+    ]);
     rows.sort_by_key(|(_, u)| std::cmp::Reverse(u.bytes));
     let mut out=String::from("Prévia • somente leitura\nTamanho lógico por idade de modificação. Espaço recuperável não garantido.\n\n");
     out.push_str(

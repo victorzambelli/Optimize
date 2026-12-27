@@ -337,9 +337,16 @@ fn copy_locked(from: &Path, to: &Path) -> io::Result<u64> {
     result
 }
 pub fn copy(from: &Path, to: &Path) -> String {
-    match transfer(from,to){
-        Ok(n)=>format!("Cópia verificada byte a byte • {n} bytes\n{}\nOriginal preservado. A cópia usa as permissões da pasta de destino.",to.display()),
-        Err(e)=>format!("Cópia não concluída • {e}")
+    match transfer(from, to) {
+        Ok(n) => {
+            crate::facts::stage([
+                ("Cópia", crate::facts::size(n)),
+                ("Verificação", "Byte a byte".into()),
+                ("Original", "Preservado".into()),
+            ]);
+            format!("Cópia verificada byte a byte • {n} bytes\n{}\nOriginal preservado. A cópia usa as permissões da pasta de destino.",to.display())
+        }
+        Err(e) => format!("Cópia não concluída • {e}"),
     }
 }
 #[cfg(test)]

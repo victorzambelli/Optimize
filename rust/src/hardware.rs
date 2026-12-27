@@ -105,7 +105,8 @@ fn gib(bytes: u64) -> f64 {
     bytes as f64 / 1_073_741_824.0
 }
 
-fn drives(out: &mut String) {
+fn drives(out: &mut String) -> Vec<crate::chart::Volume> {
+    let mut volumes = Vec::new();
     // SAFETY: no arguments, bitmask uses bit 0 for A.
     let mask = unsafe { GetLogicalDrives() };
     let mut found = false;
@@ -137,6 +138,11 @@ fn drives(out: &mut String) {
             continue;
         }
         let percent = 100.0 * available as f64 / total as f64;
+        volumes.push(crate::chart::Volume {
+            letter,
+            free: gib(available),
+            total: gib(total),
+        });
         let alert = if percent < 10.0 {
             "   •   Pouco espaço"
         } else {
@@ -152,11 +158,13 @@ fn drives(out: &mut String) {
     if !found {
         out.push_str("Nenhuma unidade fixa acessível.\n");
     }
+    volumes
 }
 
 pub fn report() -> String {
     let mut out = String::from("PROCESSADOR\n");
-    if let Some(name) = cpu_name() {
+    let cpu = cpu_name();
+    if let Some(name) = cpu.as_ref() {
         let _ = writeln!(out, "{name}");
     }
     if let Ok(count) = thread::available_parallelism() {
@@ -174,7 +182,7 @@ pub fn report() -> String {
     }
     out.push_str("\nMEMÓRIA RAM\n");
     let (mem, valid) = physical_memory();
-    crate::chart::sample(load, valid.then_some(mem.load as f64));
+
     if valid {
         let _ = writeln!(
             out,
@@ -188,7 +196,13 @@ pub fn report() -> String {
         out.push_str("Leitura indisponível\n");
     }
     out.push_str("\nUNIDADES FIXAS\n");
-    drives(&mut out);
+    let volume = drives(&mut out);
+    crate::chart::sample(
+        [load, valid.then_some(mem.load as f64)],
+        cpu,
+        valid.then(|| (gib(mem.total - mem.available), gib(mem.total))),
+        volume,
+    );
     out.push_str("\nSISTEMA\n");
     // SAFETY: GetTickCount64 accepts no inputs.
     let minutes = unsafe { GetTickCount64() } / 60_000;
