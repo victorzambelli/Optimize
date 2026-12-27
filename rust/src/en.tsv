@@ -141,6 +141,7 @@ menos de 10% livre ou queda de 2 GiB em até 24 h	less than 10% free or a drop o
 PID OU CAMINHO COMPLETO DE UM ARQUIVO LOCAL	PID OR FULL PATH OF A LOCAL FILE
 NOME DO ATALHO .LNK OU DA ENTRADA DO REGISTRO	.LNK SHORTCUT OR REGISTRY ENTRY NAME
 Tema	Theme
+Tema (Ctrl+T)	Theme (Ctrl+T)
 Nenhum resultado	No results
 Medir A/B	Measure A/B
 Analisar	Analyze
@@ -165,7 +166,7 @@ de 4	of 4
 Texto maior nos relatórios	Larger text in reports
 Widget ao abrir	Widget at start
 Grupos de limpeza lembrados	Remembered cleaning groups
-Tema e Cor ficam no rodapé do menu. O alto contraste do Windows é seguido automaticamente.	Theme and Colour are at the bottom of the menu. Windows high contrast is followed automatically.
+Troque o tema no rodapé do menu ou com Ctrl+T. O alto contraste do Windows é seguido automaticamente.	Change the theme at the bottom of the menu or press Ctrl+T. Windows high contrast is followed automatically.
 Ocultar módulo alterna a visibilidade. A busca encontra também os módulos ocultos.	Hide module toggles its visibility. The search also finds hidden modules.
 MÓDULOS	MODULES
 padrão	default

@@ -1260,17 +1260,15 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
             SendMessageW(GetDlgItem(h, 70), EM_SETLIMITTEXT, 128, 0);
             i18n::search_hint(h);
             i18n::field_hints(h);
-            for (id, label) in [(71, "Tema"), (72, "Cor")] {
-                control(
-                    h,
-                    id,
-                    "BUTTON",
-                    label,
-                    WS_TABSTOP | BS_OWNERDRAW as u32,
-                    [0, 0, 90, 27],
-                    small,
-                );
-            }
+            control(
+                h,
+                71,
+                "BUTTON",
+                "Tema (Ctrl+T)",
+                WS_TABSTOP | BS_OWNERDRAW as u32,
+                [0, 0, 180, 27],
+                small,
+            );
             control(
                 h,
                 73,
@@ -1356,8 +1354,8 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
         WM_COMMAND if a == 87 => start(h, 48),
         WM_COMMAND if (74..=78).contains(&a) => start(h, a - 38),
         WM_COMMAND if a & 65535 == 70 && a >> 16 == EN_CHANGE as usize => navigation::arrange(h),
-        WM_COMMAND if matches!(a, 71 | 72) => {
-            navigation::theme(h, a == 71);
+        WM_COMMAND if a == 71 => {
+            navigation::theme(h);
             if GetWindowLongPtrW(h, GWLP_USERDATA).unsigned_abs() == PREFS + 1 {
                 start(h, PREFS);
             }
@@ -1432,8 +1430,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
                 63 | 64 => MENU[a - 31],
                 76 => "Medir A/B",
                 74..=78 => MENU[a - 38],
-                71 => "Tema",
-                72 => "Cor",
+                71 => "Tema (Ctrl+T)",
                 41 => "Zerar amostras",
                 31..=37 => MENU[a - 6],
                 30 => "Comparar",

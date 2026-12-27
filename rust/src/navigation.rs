@@ -1,8 +1,7 @@
 use super::*;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use windows_sys::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
 static LIGHT: AtomicBool = AtomicBool::new(false);
-static COLOR: AtomicUsize = AtomicUsize::new(0);
 /// Windows high contrast replaces the palette with the user's system colours.
 static CONTRAST: AtomicBool = AtomicBool::new(false);
 fn system(index: i32) -> Option<u32> {
@@ -60,11 +59,10 @@ pub fn accent() -> u32 {
     if let Some(c) = system(COLOR_HIGHLIGHT) {
         return c;
     }
-    let i = COLOR.load(Relaxed) % 4;
     if LIGHT.load(Relaxed) {
-        [0x536c00, 0xdf5819, 0x983973, 0x906218][i]
+        0x536c00
     } else {
-        [0xbbe47a, 0xffc891, 0xe9aefa, 0xddd080][i]
+        0xbbe47a
     }
 }
 pub fn alt() -> u32 {
@@ -77,15 +75,10 @@ pub fn alt() -> u32 {
         0xffb693
     }
 }
-pub unsafe fn theme(h: HWND, toggle: bool) {
-    if toggle {
-        LIGHT.fetch_xor(true, Relaxed);
-    } else {
-        COLOR.fetch_add(1, Relaxed);
-    }
+pub unsafe fn theme(h: HWND) {
+    LIGHT.fetch_xor(true, Relaxed);
     let _ = prefs::edit(|p| {
         p.light = LIGHT.load(Relaxed);
-        p.color = COLOR.load(Relaxed) % 4;
     });
     repaint(h);
 }
@@ -93,7 +86,6 @@ pub unsafe fn theme(h: HWND, toggle: bool) {
 pub unsafe fn restore(h: HWND) {
     let p = prefs::get();
     LIGHT.store(p.light, Relaxed);
-    COLOR.store(p.color, Relaxed);
     let mut info: HIGHCONTRASTW = std::mem::zeroed();
     info.cbSize = std::mem::size_of::<HIGHCONTRASTW>() as u32;
     let ok = SystemParametersInfoW(
@@ -267,8 +259,7 @@ pub unsafe fn arrange(h: HWND) {
     place(h, 70, 18, 57, width - 36, 19);
     set(h, 191, menu_label());
     place(h, 191, 10, (y + 8).min(bottom - 78), width - 20, 33);
-    place(h, 71, 10, bottom - 38, width / 2 - 13, 30);
-    place(h, 72, width / 2 + 3, bottom - 38, width / 2 - 13, 30);
+    place(h, 71, 10, bottom - 38, width - 20, 30);
     InvalidateRect(h, nil(), 1);
 }
 #[link(name = "user32")]

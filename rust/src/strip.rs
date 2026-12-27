@@ -297,10 +297,9 @@ pub fn preferences() -> String {
     ]);
     let yes = |b| if b { "sim" } else { "não" };
     let mut out = format!(
-        "PREFERÊNCIAS\n\nIdioma   {}\nTema   {}\nCor de destaque   {} de 4\nTexto maior nos relatórios   {}\nWidget ao abrir   {}\nGrupos de limpeza lembrados   {}\n\nTema e Cor ficam no rodapé do menu. O alto contraste do Windows é seguido automaticamente.\nOcultar módulo alterna a visibilidade. A busca encontra também os módulos ocultos.\n\nMÓDULOS\n",
+        "PREFERÊNCIAS\n\nIdioma   {}\nTema   {}\nTexto maior nos relatórios   {}\nWidget ao abrir   {}\nGrupos de limpeza lembrados   {}\n\nTroque o tema no rodapé do menu ou com Ctrl+T. O alto contraste do Windows é seguido automaticamente.\nOcultar módulo alterna a visibilidade. A busca encontra também os módulos ocultos.\n\nMÓDULOS\n",
         if p.english { "English" } else { "Português" },
         if p.light { "claro" } else { "escuro" },
-        p.color + 1,
         yes(p.large),
         yes(p.widget),
         p.clean.as_ref().map_or("padrão".into(), |c| c.len().to_string()),

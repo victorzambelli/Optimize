@@ -477,17 +477,11 @@ pub unsafe fn button(h: HWND, a: usize, d: &DRAWITEMSTRUCT, label: &str) {
             size = 13
         }
     } else {
-        if a == 71 || a == 72 {
+        if a == 71 {
             glyph(
                 dc,
                 rect(0, 0, px(30), r.bottom),
-                if a == 72 {
-                    0xe790
-                } else if navigation::light() {
-                    0xe708
-                } else {
-                    0xe706
-                },
+                if navigation::light() { 0xe708 } else { 0xe706 },
                 15,
                 if hc { fg } else { accent() },
             );
